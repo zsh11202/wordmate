@@ -1,26 +1,47 @@
 const initial = [
-  ["resistant", "adj. 抵制的；有抵抗力的", "", ""],
-  ["grounds", "n. 理由；根据", "", ""],
-  ["withstand", "v. 经受住；承受", "", ""],
-  ["ego", "n. 自我；自尊心", "", ""],
-  ["justifications", "n. 正当理由；辩解", "", ""],
-  ["bolster", "v. 支持；增强；巩固", "", ""],
-  ["fallacies", "n. 谬论；谬误", "", ""],
-  ["knee-jerk", "adj. 下意识的；未经思考的", "", ""],
-  ["nuanced", "adj. 微妙的；细致入微的", "", ""]
+  ["resistant", "adj. 抵制的；有抵抗力的", "Some bacteria are resistant to antibiotics.", ""],
+  ["grounds", "n. 理由；根据", "There are strong grounds for optimism.", ""],
+  ["withstand", "v. 经受住；承受", "The bridge can withstand strong winds.", ""],
+  ["ego", "n. 自我；自尊心", "Success can sometimes inflate a person's ego.", ""],
+  ["justifications", "n. 正当理由；辩解", "He offered several justifications for the delay.", ""],
+  ["bolster", "v. 支持；增强；巩固", "New measures will bolster the local economy.", ""],
+  ["fallacies", "n. 谬论；谬误", "The essay exposes several common logical fallacies.", ""],
+  ["knee-jerk", "adj. 下意识的；未经思考的", "Try to avoid a knee-jerk reaction to criticism.", ""],
+  ["nuanced", "adj. 微妙的；细致入微的", "She gave a nuanced analysis of the problem.", ""]
 ];
 
 const KEY = "wordmate_v3";
 const THEME_KEY = "wordmate_theme";
 const SETTINGS_KEY = "wordmate_settings_v3";
 
+const $ = id => document.getElementById(id);
+
+function today() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function fmtDate(d) {
+  if (!d) return "";
+  try {
+    const dt = new Date(d + "T12:00:00");
+    return dt.toLocaleDateString("zh-CN", { month: "numeric", day: "numeric" });
+  } catch (e) {
+    return d;
+  }
+}
+
 function makeWord(x, id) {
   return {
-    id: id || Date.now(),
-    word: x[0],
-    meaning: x[1],
-    example: x[2] || "",
-    image: x[3] || "",
+    id: id || Date.now() + Math.floor(Math.random() * 1000),
+    word: String(x[0] || "").trim(),
+    meaning: String(x[1] || "").trim(),
+    example: String(x[2] || "").trim(),
+    image: String(x[3] || "").trim(),
+    autoImage: "",
     audio: "",
     phonetic: "",
     level: 0,
@@ -34,12 +55,12 @@ function makeWord(x, id) {
 
 let data = JSON.parse(localStorage.getItem(KEY) || "null");
 if (!data) {
-  // try migrate from v2
   const old = JSON.parse(localStorage.getItem("wordmate_v2") || localStorage.getItem("wordmate_v1") || "null");
   if (old && old.words) {
     data = old;
     data.words.forEach(w => {
       w.image = w.image || "";
+      w.autoImage = w.autoImage || "";
       w.audio = w.audio || "";
       w.phonetic = w.phonetic || "";
       w.firstSeen = w.firstSeen || (w.seen ? today() : "");
@@ -54,26 +75,27 @@ if (!data) {
     };
   }
   localStorage.setItem(KEY, JSON.stringify(data));
-}
-
-const $ = id => document.getElementById(id);
-const today = () => new Date().toISOString().slice(0, 10);
-
-function fmtDate(d) {
-  if (!d) return "";
-  try {
-    const dt = new Date(d + "T12:00:00");
-    return dt.toLocaleDateString("zh-CN", { month: "numeric", day: "numeric" });
-  } catch (e) {
-    return d;
-  }
+} else if (Array.isArray(data.words)) {
+  // Clean up any previously saved broken loremflickr URLs from v3
+  let migrated = false;
+  data.words.forEach(w => {
+    if (w.image && w.image.includes("loremflickr.com")) {
+      w.image = "";
+      migrated = true;
+    }
+    if (typeof w.autoImage !== "string") {
+      w.autoImage = "";
+      migrated = true;
+    }
+  });
+  if (migrated) localStorage.setItem(KEY, JSON.stringify(data));
 }
 
 // ---------- Theme ----------
 function applyTheme(theme) {
   document.documentElement.dataset.theme = theme;
   const dark = theme === "dark";
-  const meta = document.getElementById("themeColorMeta");
+  const meta = $("themeColorMeta");
   if (meta) meta.setAttribute("content", dark ? "#101114" : "#f5f5f7");
   const btn = $("themeToggle");
   if (btn) {
@@ -81,6 +103,7 @@ function applyTheme(theme) {
     btn.setAttribute("aria-pressed", String(dark));
   }
 }
+
 function initTheme() {
   const saved = localStorage.getItem(THEME_KEY) || "light";
   applyTheme(saved);
@@ -92,20 +115,34 @@ function initTheme() {
 }
 
 // ---------- Settings ----------
-let settings = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "null") || {
-  autoPlay: true,
-  sfx: true,
-  dailyTarget: 10,
-  autoImg: false
-};
+const rawSettings = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "null");
+let settings = Object.assign(
+  {
+    autoPlay: true,
+    sfx: true,
+    dailyTarget: 10,
+    autoImg: true,
+    accent: "2",
+    autoImgMigrated: true
+  },
+  rawSettings || {}
+);
+if (rawSettings && !rawSettings.autoImgMigrated) {
+  settings.autoImg = true;
+  settings.autoImgMigrated = true;
+  localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+}
+
 function saveSettings() {
   localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
 }
+
 function initSettings() {
   const autoToggle = $("autoPlayToggle");
   const sfxToggle = $("sfxToggle");
   const autoImgToggle = $("autoImgToggle");
   const dailySelect = $("dailyTargetSelect");
+  const accentSelect = $("accentSelect");
 
   if (dailySelect) {
     dailySelect.value = String(settings.dailyTarget || 10);
@@ -118,7 +155,18 @@ function initSettings() {
     };
   }
 
-  function wireToggle(el, key) {
+  if (accentSelect) {
+    accentSelect.value = String(settings.accent || "2");
+    accentSelect.onchange = () => {
+      settings.accent = accentSelect.value === "1" ? "1" : "2";
+      saveSettings();
+      playSfx("click");
+      if (current) playPronunciation(current, true);
+      toast(settings.accent === "1" ? "已切换为英式发音" : "已切换为美式发音");
+    };
+  }
+
+  function wireToggle(el, key, onChange) {
     if (!el) return;
     el.classList.toggle("on", !!settings[key]);
     el.setAttribute("aria-checked", String(!!settings[key]));
@@ -129,12 +177,16 @@ function initSettings() {
       saveSettings();
       if (key === "sfx" && settings.sfx) playSfx("click");
       else if (key !== "sfx") playSfx("click");
-      if (key === "dailyTarget") refresh();
+      if (onChange) onChange(settings[key]);
     };
   }
+
   wireToggle(autoToggle, "autoPlay");
   wireToggle(sfxToggle, "sfx");
-  wireToggle(autoImgToggle, "autoImg");
+  wireToggle(autoImgToggle, "autoImg", enabled => {
+    if (current) loadWordImage(current, 0);
+    toast(enabled ? "已开启自动配图" : "已关闭自动配图");
+  });
 }
 
 // ---------- Sound Effects ----------
@@ -145,6 +197,7 @@ function getCtx() {
   }
   return audioCtx;
 }
+
 function playTone(freq, duration, type = "sine", gain = 0.12, delay = 0) {
   const ctx = getCtx();
   if (!ctx || !settings.sfx) return;
@@ -160,6 +213,7 @@ function playTone(freq, duration, type = "sine", gain = 0.12, delay = 0) {
   osc.start(t0);
   osc.stop(t0 + duration + 0.02);
 }
+
 function playSfx(name) {
   if (!settings.sfx) return;
   const ctx = getCtx();
@@ -184,106 +238,262 @@ function playSfx(name) {
   }
 }
 
-// ---------- Audio (must play when card appears) ----------
+// ---------- Audio (China-accessible primary: Youdao Dictvoice + DictionaryAPI + Web Speech fallback) ----------
 let currentAudio = null;
+let pendingAutoPlay = false;
+
 function stopAudio() {
   if (currentAudio) {
     try { currentAudio.pause(); currentAudio.currentTime = 0; } catch (e) {}
     currentAudio = null;
   }
-  if (window.speechSynthesis) speechSynthesis.cancel();
+  if (window.speechSynthesis) {
+    try { speechSynthesis.cancel(); } catch (e) {}
+  }
   const btn = $("playAudioBtn");
   if (btn) btn.classList.remove("playing");
 }
 
 function playWithTTS(word) {
   if (!window.speechSynthesis) return false;
-  stopAudio();
-  const u = new SpeechSynthesisUtterance(word);
-  u.lang = "en-US";
-  u.rate = 0.92;
+  try {
+    const u = new SpeechSynthesisUtterance(word);
+    u.lang = settings.accent === "1" ? "en-GB" : "en-US";
+    u.rate = 0.92;
+    const btn = $("playAudioBtn");
+    if (btn) btn.classList.add("playing");
+    u.onend = u.onerror = () => { if (btn) btn.classList.remove("playing"); };
+    speechSynthesis.speak(u);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function playAudioUrl(url, onFail) {
   const btn = $("playAudioBtn");
-  if (btn) btn.classList.add("playing");
-  u.onend = u.onerror = () => { if (btn) btn.classList.remove("playing"); };
-  speechSynthesis.speak(u);
-  return true;
+  const a = new Audio(url);
+  currentAudio = a;
+  let settled = false;
+  const fail = () => {
+    if (settled) return;
+    settled = true;
+    if (currentAudio === a) currentAudio = null;
+    onFail();
+  };
+  a.onended = () => {
+    settled = true;
+    if (btn) btn.classList.remove("playing");
+    if (currentAudio === a) currentAudio = null;
+  };
+  a.onerror = fail;
+  a.play().catch(err => {
+    if (err && err.name === "NotAllowedError") {
+      // Autoplay blocked before first user gesture
+      pendingAutoPlay = true;
+      if (btn) btn.classList.remove("playing");
+      if (currentAudio === a) currentAudio = null;
+      return;
+    }
+    fail();
+  });
 }
 
 function playPronunciation(wordObj, force) {
-  if (!wordObj) return;
-  // always try to play when force or autoPlay
+  if (!wordObj || !wordObj.word) return;
   if (!force && !settings.autoPlay) return;
   stopAudio();
   const btn = $("playAudioBtn");
   if (btn) btn.classList.add("playing");
 
-  if (wordObj.audio) {
-    const a = new Audio(wordObj.audio);
-    currentAudio = a;
-    a.onended = () => {
-      if (btn) btn.classList.remove("playing");
-      currentAudio = null;
-    };
-    a.onerror = () => {
-      currentAudio = null;
-      playWithTTS(wordObj.word);
-    };
-    a.play().catch(() => playWithTTS(wordObj.word));
-    return;
-  }
-  if (!playWithTTS(wordObj.word) && btn) btn.classList.remove("playing");
+  const accent = settings.accent === "1" ? "1" : "2";
+  const youdaoUrl = `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(wordObj.word)}&type=${accent}`;
+
+  playAudioUrl(youdaoUrl, () => {
+    if (wordObj.audio) {
+      playAudioUrl(wordObj.audio, () => {
+        if (!playWithTTS(wordObj.word) && btn) btn.classList.remove("playing");
+      });
+    } else {
+      if (!playWithTTS(wordObj.word) && btn) btn.classList.remove("playing");
+    }
+  });
+}
+
+function fetchWithTimeout(url, ms) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms);
+  return fetch(url, { signal: ctrl.signal }).finally(() => clearTimeout(timer));
 }
 
 async function enrichWord(w) {
-  if (!w) return w;
-  let changed = false;
-  // dictionary audio + phonetic
-  if (!w.audio || !w.phonetic) {
-    try {
-      const res = await fetch(
-        `https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(w.word.toLowerCase())}`,
-        { signal: AbortSignal.timeout(4500) }
-      );
-      if (res.ok) {
-        const json = await res.json();
-        if (Array.isArray(json) && json[0]) {
-          const entry = json[0];
-          if (!w.phonetic) {
-            w.phonetic = entry.phonetic || (entry.phonetics && entry.phonetics.find(p => p.text)?.text) || "";
-            if (w.phonetic) changed = true;
-          }
-          if (!w.audio) {
-            const withAudio = (entry.phonetics || []).find(p => p.audio && p.audio.length > 5);
-            if (withAudio) {
-              let url = withAudio.audio;
-              if (url.startsWith("//")) url = "https:" + url;
-              w.audio = url;
-              changed = true;
-            }
+  if (!w || (w.phonetic && w.audio)) return w;
+  try {
+    const res = await fetchWithTimeout(
+      `https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(w.word.toLowerCase())}`,
+      3800
+    );
+    if (res.ok) {
+      const json = await res.json();
+      if (Array.isArray(json) && json[0]) {
+        const entry = json[0];
+        let changed = false;
+        if (!w.phonetic) {
+          w.phonetic = entry.phonetic || (entry.phonetics && entry.phonetics.find(p => p.text)?.text) || "";
+          if (w.phonetic) changed = true;
+        }
+        if (!w.audio) {
+          const withAudio = (entry.phonetics || []).find(p => p.audio && p.audio.length > 5);
+          if (withAudio) {
+            let url = withAudio.audio;
+            if (url.startsWith("//")) url = "https:" + url;
+            w.audio = url;
+            changed = true;
           }
         }
+        if (changed) save();
       }
-    } catch (e) {}
-  }
-
-  // optional auto image (keyword based, best-effort)
-  if (settings.autoImg && !w.image) {
-    // loremflickr is keyword-based and free; may fail or be unrelated
-    w.image = `https://loremflickr.com/400/250/${encodeURIComponent(w.word.split(/\s+/)[0])},english?lock=${hashCode(w.word)}`;
-    changed = true;
-  }
-
-  if (changed) save();
+    }
+  } catch (e) {}
   return w;
 }
 
-function hashCode(str) {
-  let h = 0;
-  for (let i = 0; i < str.length; i++) h = (Math.imul(31, h) + str.charCodeAt(i)) | 0;
-  return Math.abs(h);
+// ---------- China-accessible Image Matching Engine ----------
+function cleanMeaningForQuery(meaning) {
+  if (!meaning) return "";
+  return String(meaning)
+    .replace(/\b(adj|adv|n|v|vt|vi|prep|conj|pron|int|num|art)\.\s*/gi, "")
+    .split(/[；;，,\/]/)[0]
+    .trim()
+    .slice(0, 14);
 }
 
-// ---------- Core scheduling (date-aware, prioritize unseen) ----------
+function buildImageCandidates(w, variantOffset = 0) {
+  if (!w || !w.word) return [];
+  const candidates = [];
+  if (w.image && variantOffset === 0) {
+    candidates.push({ url: w.image, isCustom: true });
+  }
+  if (!settings.autoImg && variantOffset === 0) {
+    return candidates;
+  }
+  if (w.autoImage && variantOffset === 0) {
+    candidates.push({ url: w.autoImage, isCustom: false });
+  }
+
+  const word = w.word.trim();
+  const cn = cleanMeaningForQuery(w.meaning);
+  const queries = [
+    cn ? `${word} ${cn}` : `${word} english`,
+    `${word} illustration`,
+    cn ? `${cn} 摄影` : `${word} concept`,
+    `${word} scene`
+  ];
+  const hosts = [
+    q => `https://tse1-mm.cn.bing.net/th?q=${encodeURIComponent(q)}&w=640&h=360&c=7&rs=1&p=0&dpr=2`,
+    q => `https://tse2-mm.cn.bing.net/th?q=${encodeURIComponent(q)}&w=640&h=360&c=7&rs=1&p=0`,
+    q => `https://cn.bing.com/th?q=${encodeURIComponent(q)}&w=640&h=360&c=7&rs=1&p=0`
+  ];
+
+  for (let i = 0; i < queries.length; i++) {
+    const q = queries[(i + variantOffset) % queries.length];
+    const h = hosts[(i + variantOffset) % hosts.length];
+    const url = h(q);
+    if (!candidates.some(c => c.url === url)) {
+      candidates.push({ url, isCustom: false });
+    }
+  }
+  return candidates;
+}
+
+let imgLoadToken = 0;
+let imgVariantMap = {};
+
+function showImgPlaceholder(w, subText = "") {
+  const img = $("wordImg");
+  const ph = $("imgPlaceholder");
+  const letter = $("imgPlaceholderLetter");
+  const sub = $("imgPlaceholderSub");
+  const loading = $("imgLoading");
+  if (loading) loading.classList.add("hidden");
+  if (img) {
+    img.classList.add("hidden");
+    img.removeAttribute("src");
+  }
+  if (ph) ph.classList.remove("hidden");
+  if (letter) letter.textContent = (w && w.word ? w.word.charAt(0) : "?").toUpperCase();
+  if (sub) sub.textContent = subText;
+}
+
+function loadWordImage(w, variantOffset = 0) {
+  const img = $("wordImg");
+  const ph = $("imgPlaceholder");
+  const loading = $("imgLoading");
+  const tools = $("imgTools");
+  const token = ++imgLoadToken;
+
+  if (!w) {
+    if (tools) tools.classList.add("hidden");
+    showImgPlaceholder(null, "");
+    $("imgPlaceholderLetter").textContent = "✓";
+    return;
+  }
+
+  if (tools) tools.classList.remove("hidden");
+  const candidates = buildImageCandidates(w, variantOffset);
+  if (!candidates.length) {
+    showImgPlaceholder(w, settings.autoImg ? "暂无配图" : "自动配图已关闭");
+    return;
+  }
+
+  let idx = 0;
+  let attemptTimer = null;
+  if (loading) loading.classList.remove("hidden");
+  if (ph) ph.classList.remove("hidden");
+  $("imgPlaceholderLetter").textContent = w.word.charAt(0).toUpperCase();
+  $("imgPlaceholderSub").textContent = "";
+
+  function tryNext() {
+    if (token !== imgLoadToken) return;
+    if (idx >= candidates.length) {
+      if (loading) loading.classList.add("hidden");
+      showImgPlaceholder(w, navigator.onLine === false ? "离线模式" : "点击右下角重试配图");
+      return;
+    }
+    const cand = candidates[idx++];
+    clearTimeout(attemptTimer);
+    attemptTimer = setTimeout(() => {
+      if (token === imgLoadToken) tryNext();
+    }, 5500);
+
+    img.onload = () => {
+      clearTimeout(attemptTimer);
+      if (token !== imgLoadToken) return;
+      if (img.naturalWidth < 10) {
+        tryNext();
+        return;
+      }
+      if (loading) loading.classList.add("hidden");
+      if (ph) ph.classList.add("hidden");
+      img.classList.remove("hidden");
+      if (!cand.isCustom && w.autoImage !== cand.url) {
+        w.autoImage = cand.url;
+        save();
+      }
+    };
+    img.onerror = () => {
+      clearTimeout(attemptTimer);
+      if (token !== imgLoadToken) return;
+      // If a custom URL failed, do not wipe it silently, just fall back
+      tryNext();
+    };
+    img.src = cand.url;
+  }
+
+  tryNext();
+}
+
+// ---------- Core scheduling (local date-aware, session requeue for missed words) ----------
 function save() {
   localStorage.setItem(KEY, JSON.stringify(data));
 }
@@ -312,66 +522,49 @@ function statusBadge(w) {
   return '<span class="badge new">未学习</span>';
 }
 
-/**
- * Daily queue:
- * 1. Unseen words first
- * 2. Then due review words (not yet done today)
- * 3. Cap at settings.dailyTarget
- * Already done today are excluded.
- */
+// Track missed words in current session so they reappear at the back of the queue
+let sessionMissedOrder = [];
+
 function dailyQueue() {
   const target = settings.dailyTarget || 10;
   const doneSet = new Set(data.daily.date === today() ? data.daily.done : []);
-  const pool = data.words.filter(w => !doneSet.has(w.id));
+  const remainingQuota = Math.max(0, target - doneSet.size);
+  if (remainingQuota === 0) return [];
 
+  const pool = data.words.filter(w => !doneSet.has(w.id));
   const unseen = pool.filter(isNew);
   const dueReview = pool.filter(w => !isNew(w) && isDue(w));
-  // optional: some not-due but previously seen for interleaving (lower priority)
   const extra = pool.filter(w => !isNew(w) && !isDue(w));
 
-  const ordered = [...unseen, ...dueReview, ...extra];
-  return ordered.slice(0, target);
+  const ordered = [...unseen, ...dueReview, ...extra].slice(0, remainingQuota);
+  // Push session-missed words to the back so user sees other words before retrying them
+  const missedSet = new Set(sessionMissedOrder);
+  const front = ordered.filter(w => !missedSet.has(w.id));
+  const back = sessionMissedOrder
+    .map(id => ordered.find(w => w.id === id))
+    .filter(Boolean);
+  return [...front, ...back];
 }
 
 function planSummary(q) {
+  const target = settings.dailyTarget || 10;
+  const doneCount = data.daily.date === today() ? data.daily.done.length : 0;
   const newN = q.filter(isNew).length;
   const revN = q.length - newN;
-  const target = settings.dailyTarget || 10;
-  return `今日计划 ${q.length} / ${target} 词：新词 ${newN} 个，复习 ${revN} 个。优先未学习与到期词。`;
+  if (!q.length) return `今日已完成 ${doneCount} / ${target} 词，继续保持！`;
+  return `今日剩余 ${q.length} 词（新词 ${newN} · 复习 ${revN}），已完成 ${doneCount} / ${target} 词。`;
 }
 
-let queue = [], current = null, revealed = false;
+let queue = [], current = null, revealed = false, isTransitioning = false;
 let libFilter = "all";
-
-function setImage(w) {
-  const img = $("wordImg");
-  const ph = $("imgPlaceholder");
-  if (!img || !ph) return;
-  if (w && w.image) {
-    img.src = w.image;
-    img.onload = () => {
-      img.classList.remove("hidden");
-      ph.classList.add("hidden");
-    };
-    img.onerror = () => {
-      img.classList.add("hidden");
-      ph.classList.remove("hidden");
-      ph.textContent = (w.word || "?").charAt(0).toUpperCase();
-    };
-  } else {
-    img.classList.add("hidden");
-    img.removeAttribute("src");
-    ph.classList.remove("hidden");
-    ph.textContent = (w && w.word ? w.word.charAt(0) : "?").toUpperCase();
-  }
-}
+let libSearchQuery = "";
 
 function showFeedback(emoji) {
   const el = $("cardFeedback");
   if (!el) return;
   el.textContent = emoji;
   el.classList.add("show");
-  setTimeout(() => el.classList.remove("show"), 450);
+  setTimeout(() => el.classList.remove("show"), 420);
 }
 
 function nextCard() {
@@ -394,11 +587,10 @@ function nextCard() {
     $("frontWord").textContent = "今日任务完成";
     $("cardMode").textContent = "做得不错";
     $("phoneticText").textContent = "";
-    $("tapHint").textContent = "可以去词库添加新词，或稍后回来复习";
+    $("tapHint").textContent = "可以去词库添加新词，或调高每日学习数量";
     $("revealBtn").classList.add("hidden");
     $("queueLabel").textContent = "已完成";
-    setImage(null);
-    $("imgPlaceholder").textContent = "✓";
+    loadWordImage(null);
     playSfx("done");
     return;
   }
@@ -409,30 +601,38 @@ function nextCard() {
   $("backExample").textContent = current.example || "";
   $("phoneticText").textContent = current.phonetic || "";
   $("queueLabel").textContent = "剩余 " + queue.length + " 个";
-  setImage(current);
+  $("tapHint").textContent = "轻点卡片查看释义 · 点喇叭听发音";
 
-  // always try to ensure audio, then MUST play
+  const vOffset = imgVariantMap[current.id] || 0;
+  loadWordImage(current, vOffset);
+
+  if (settings.autoPlay) {
+    playPronunciation(current, false);
+  }
   enrichWord(current).then(w => {
     if (!current || current.id !== w.id) return;
     $("phoneticText").textContent = w.phonetic || "";
-    if (w.image) setImage(w);
-    // 强制：每个词出现时一定尝试读音
-    playPronunciation(w, true);
   });
+}
+
+function toggleReveal() {
+  if (!current) return;
+  revealed = !revealed;
+  $("backMeaning").classList.toggle("hidden", !revealed);
+  $("backExample").classList.toggle("hidden", !(revealed && current.example));
+  $("tapHint").classList.toggle("hidden", revealed);
+  $("revealBtn").classList.toggle("hidden", revealed);
+  if (revealed) playSfx("reveal");
 }
 
 function reveal() {
   if (!current || revealed) return;
-  revealed = true;
-  $("backMeaning").classList.remove("hidden");
-  if (current.example) $("backExample").classList.remove("hidden");
-  $("tapHint").classList.add("hidden");
-  $("revealBtn").classList.add("hidden");
-  playSfx("reveal");
+  toggleReveal();
 }
 
 function rate(known) {
-  if (!current) return;
+  if (!current || isTransitioning) return;
+  isTransitioning = true;
   if (!revealed) reveal();
   const w = current;
   const d = today();
@@ -445,30 +645,42 @@ function rate(known) {
     w.level = Math.min(5, (w.level || 0) + 1);
     const days = [1, 2, 4, 7, 15, 30];
     w.due = Date.now() + days[w.level] * 86400000;
+    sessionMissedOrder = sessionMissedOrder.filter(id => id !== w.id);
+    if (!data.daily.done.includes(w.id)) data.daily.done.push(w.id);
     playSfx("correct");
     showFeedback("✓");
   } else {
     w.level = 0;
-    w.due = Date.now() + 10 * 60 * 1000; // 10 min later
+    w.due = Date.now() + 2 * 60 * 1000;
+    sessionMissedOrder = sessionMissedOrder.filter(id => id !== w.id);
+    sessionMissedOrder.push(w.id);
     playSfx("wrong");
     showFeedback("×");
   }
 
-  if (!data.daily.done.includes(w.id)) data.daily.done.push(w.id);
   if (data.lastDay !== d) {
     if (data.lastDay) {
-      const diff = (new Date(d) - new Date(data.lastDay)) / 86400000;
+      const diff = Math.round((new Date(d + "T00:00:00") - new Date(data.lastDay + "T00:00:00")) / 86400000);
       data.streak = diff === 1 ? data.streak + 1 : 1;
-    } else data.streak = 1;
+    } else {
+      data.streak = 1;
+    }
     data.lastDay = d;
   }
+
   save();
-  setTimeout(() => refresh(), 380);
-  toast(known ? "已记录为掌握" : "已加入稍后复习");
+  toast(known ? "已记录为掌握" : "已延后，本轮稍后再次复习");
+  setTimeout(() => {
+    isTransitioning = false;
+    refresh();
+  }, 380);
 }
 
 function refresh() {
-  if (data.daily.date !== today()) data.daily = { date: today(), done: [] };
+  if (data.daily.date !== today()) {
+    data.daily = { date: today(), done: [] };
+    sessionMissedOrder = [];
+  }
   const target = settings.dailyTarget || 10;
   queue = dailyQueue();
 
@@ -503,10 +715,18 @@ function esc(s) {
 }
 
 function filteredWords() {
-  if (libFilter === "new") return data.words.filter(isNew);
-  if (libFilter === "learning") return data.words.filter(isLearning);
-  if (libFilter === "mastered") return data.words.filter(isMastered);
-  return data.words;
+  let list = data.words;
+  if (libFilter === "new") list = list.filter(isNew);
+  else if (libFilter === "learning") list = list.filter(isLearning);
+  else if (libFilter === "mastered") list = list.filter(isMastered);
+
+  if (libSearchQuery) {
+    const q = libSearchQuery.toLowerCase();
+    list = list.filter(w =>
+      (w.word || "").toLowerCase().includes(q) || (w.meaning || "").toLowerCase().includes(q)
+    );
+  }
+  return list;
 }
 
 function renderList() {
@@ -514,17 +734,18 @@ function renderList() {
   $("wordList").innerHTML =
     list
       .map(w => {
+        const thumb = w.image || w.autoImage;
         const dateStr = w.lastReviewed
           ? `最近 ${fmtDate(w.lastReviewed)}`
           : w.firstSeen
           ? `首次 ${fmtDate(w.firstSeen)}`
           : "尚未学习";
-        return `<div class="list-row">
-      <div style="display:flex;align-items:center;gap:10px;min-width:0">
+        return `<div class="list-row" data-id="${w.id}">
+      <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1">
         ${
-          w.image
-            ? `<img src="${esc(w.image)}" alt="" style="width:36px;height:36px;border-radius:8px;object-fit:cover;flex-shrink:0" onerror="this.style.display='none'">`
-            : `<div style="width:36px;height:36px;border-radius:8px;background:var(--soft);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;color:var(--muted);flex-shrink:0">${esc((w.word || "?").charAt(0).toUpperCase())}</div>`
+          thumb
+            ? `<img src="${esc(thumb)}" alt="" referrerpolicy="no-referrer" style="width:38px;height:38px;border-radius:8px;object-fit:cover;flex-shrink:0" onerror="this.style.display='none'">`
+            : `<div style="width:38px;height:38px;border-radius:8px;background:var(--soft);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;color:var(--muted);flex-shrink:0">${esc((w.word || "?").charAt(0).toUpperCase())}</div>`
         }
         <div style="min-width:0">
           <b>${esc(w.word)}</b> ${statusBadge(w)}
@@ -532,10 +753,14 @@ function renderList() {
           <div class="tag">${dateStr}</div>
         </div>
       </div>
-      <div class="tag" style="flex-shrink:0">${statusLabel(w)}</div>
+      <div class="row-actions">
+        <button type="button" class="mini-btn" data-action="speak" data-id="${w.id}" title="朗读">🔊</button>
+        <button type="button" class="mini-btn" data-action="edit" data-id="${w.id}">编辑</button>
+        <button type="button" class="mini-btn danger" data-action="del" data-id="${w.id}">删</button>
+      </div>
     </div>`;
       })
-      .join("") || '<div class="empty">当前分类下没有单词</div>';
+      .join("") || '<div class="empty">当前分类下没有匹配的单词</div>';
 }
 
 function renderStats() {
@@ -550,17 +775,42 @@ function renderStats() {
     .join("");
 }
 
+let toastTimer = null;
 function toast(s) {
   const t = $("toast");
   t.textContent = s;
   t.classList.remove("hidden");
-  setTimeout(() => t.classList.add("hidden"), 1700);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.add("hidden"), 1800);
+}
+
+// ---------- Bulk Parse Helper ----------
+function parseBulkLine(line) {
+  if (line.includes("\t")) {
+    return line.split("\t").map(s => s.trim());
+  }
+  // Support quoted CSV or simple comma/Chinese comma
+  const cols = [];
+  let cur = "", inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      inQuotes = !inQuotes;
+    } else if ((ch === "," || ch === "，") && !inQuotes && cols.length < 3) {
+      cols.push(cur.trim());
+      cur = "";
+    } else {
+      cur += ch;
+    }
+  }
+  cols.push(cur.trim());
+  return cols;
 }
 
 // ---------- Events ----------
 $("wordCard").onclick = e => {
-  if (e.target.closest("#playAudioBtn")) return;
-  reveal();
+  if (e.target.closest("#playAudioBtn") || e.target.closest("#imgTools")) return;
+  toggleReveal();
 };
 $("revealBtn").onclick = reveal;
 $("knowBtn").onclick = () => rate(true);
@@ -570,7 +820,93 @@ $("playAudioBtn").onclick = e => {
   if (current) playPronunciation(current, true);
 };
 
-// library filters
+$("refreshImgBtn").onclick = e => {
+  e.stopPropagation();
+  if (!current) return;
+  const nextVar = (imgVariantMap[current.id] || 0) + 1;
+  imgVariantMap[current.id] = nextVar;
+  current.autoImage = "";
+  current.image = "";
+  save();
+  loadWordImage(current, nextVar);
+  toast("正在切换配图…");
+};
+
+$("editImgBtn").onclick = e => {
+  e.stopPropagation();
+  if (!current) return;
+  openEditModal(current);
+};
+
+// Library list delegated actions
+$("wordList").onclick = e => {
+  const btn = e.target.closest("button[data-action]");
+  if (!btn) return;
+  const id = Number(btn.dataset.id);
+  const w = data.words.find(x => x.id === id);
+  if (!w) return;
+  const action = btn.dataset.action;
+  if (action === "speak") {
+    playPronunciation(w, true);
+  } else if (action === "edit") {
+    openEditModal(w);
+  } else if (action === "del") {
+    if (confirm(`确定删除单词「${w.word}」吗？`)) {
+      data.words = data.words.filter(x => x.id !== id);
+      data.daily.done = data.daily.done.filter(x => x !== id);
+      sessionMissedOrder = sessionMissedOrder.filter(x => x !== id);
+      save();
+      refresh();
+      toast("已删除单词");
+    }
+  }
+};
+
+function openEditModal(w) {
+  $("editId").value = String(w.id);
+  $("editWord").value = w.word;
+  $("editMeaning").value = w.meaning;
+  $("editExample").value = w.example || "";
+  $("editImage").value = w.image || "";
+  $("editModal").classList.remove("hidden");
+}
+
+$("cancelEditBtn").onclick = () => $("editModal").classList.add("hidden");
+$("editModal").onclick = e => {
+  if (e.target === $("editModal")) $("editModal").classList.add("hidden");
+};
+$("saveEditBtn").onclick = () => {
+  const id = Number($("editId").value);
+  const w = data.words.find(x => x.id === id);
+  if (!w) return;
+  const nw = $("editWord").value.trim();
+  const nm = $("editMeaning").value.trim();
+  if (!nw || !nm) {
+    toast("英文和中文释义不能为空");
+    return;
+  }
+  const wordChanged = nw.toLowerCase() !== w.word.toLowerCase();
+  w.word = nw;
+  w.meaning = nm;
+  w.example = $("editExample").value.trim();
+  w.image = $("editImage").value.trim();
+  if (wordChanged) {
+    w.autoImage = "";
+    w.audio = "";
+    w.phonetic = "";
+  }
+  save();
+  $("editModal").classList.add("hidden");
+  refresh();
+  toast("已保存修改");
+};
+
+// Library search & filters
+$("libSearch").oninput = e => {
+  libSearchQuery = e.target.value.trim();
+  renderList();
+};
+
 document.querySelectorAll("#filterBar .filter-chip").forEach(chip => {
   chip.onclick = () => {
     document.querySelectorAll("#filterBar .filter-chip").forEach(c => c.classList.remove("active"));
@@ -588,6 +924,11 @@ $("addBtn").onclick = () => {
     toast("请填写英文和中文释义");
     return;
   }
+  const exists = data.words.find(x => x.word.toLowerCase() === word.toLowerCase());
+  if (exists) {
+    toast(`词库中已存在「${exists.word}」`);
+    return;
+  }
   data.words.push(
     makeWord([word, meaning, $("newExample").value.trim(), $("newImage").value.trim()], Date.now())
   );
@@ -600,23 +941,26 @@ $("addBtn").onclick = () => {
 
 $("importBtn").onclick = () => {
   const lines = $("bulkText").value.split(/\n/).map(x => x.trim()).filter(Boolean);
-  let n = 0;
+  let n = 0, skipped = 0;
+  const existingSet = new Set(data.words.map(x => x.word.toLowerCase()));
+  const baseId = Date.now();
   for (const line of lines) {
-    const p = line.split(",");
-    if (p.length >= 2 && p[0].trim() && p[1].trim()) {
-      data.words.push(
-        makeWord(
-          [p[0].trim(), p[1].trim(), (p[2] || "").trim(), (p[3] || "").trim()],
-          Date.now() + n
-        )
-      );
+    const p = parseBulkLine(line);
+    if (p.length >= 2 && p[0] && p[1]) {
+      const key = p[0].toLowerCase();
+      if (existingSet.has(key)) {
+        skipped++;
+        continue;
+      }
+      existingSet.add(key);
+      data.words.push(makeWord([p[0], p[1], p[2] || "", p[3] || ""], baseId + n));
       n++;
     }
   }
   save();
   $("bulkText").value = "";
   refresh();
-  toast("导入 " + n + " 个单词");
+  toast(skipped ? `导入 ${n} 个，跳过重复 ${skipped} 个` : `成功导入 ${n} 个单词`);
   if (n) playSfx("correct");
 };
 
@@ -624,9 +968,35 @@ $("exportBtn").onclick = () => {
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = "wordmate-backup.json";
+  a.download = `wordmate-backup-${today()}.json`;
   a.click();
   URL.revokeObjectURL(a.href);
+  toast("已导出词库备份");
+};
+
+$("importJsonBtn").onclick = () => $("importJsonFile").click();
+$("importJsonFile").onchange = e => {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const parsed = JSON.parse(String(reader.result || ""));
+      if (!parsed || !Array.isArray(parsed.words)) {
+        toast("备份文件格式无效");
+        return;
+      }
+      data = parsed;
+      save();
+      refresh();
+      toast(`已恢复 ${data.words.length} 个单词`);
+      playSfx("done");
+    } catch (err) {
+      toast("解析 JSON 失败");
+    }
+    e.target.value = "";
+  };
+  reader.readAsText(file);
 };
 
 $("resetBtn").onclick = () => {
@@ -642,17 +1012,40 @@ document.querySelectorAll("nav button").forEach(b => {
   b.onclick = () => {
     document.querySelectorAll("nav button").forEach(x => x.classList.toggle("active", x === b));
     ["home", "library", "stats"].forEach(x => $(x).classList.toggle("hidden", x !== b.dataset.tab));
+    if (b.dataset.tab !== "home") stopAudio();
     refresh();
     playSfx("click");
   };
 });
 
-// unlock audio on first user gesture (iOS/Safari)
+// Keyboard shortcuts for desktop
+document.addEventListener("keydown", e => {
+  if (!$("editModal").classList.contains("hidden")) {
+    if (e.key === "Escape") $("editModal").classList.add("hidden");
+    return;
+  }
+  if ($("home").classList.contains("hidden")) return;
+  if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) return;
+  if (e.code === "Space" || e.key === "Enter") {
+    e.preventDefault();
+    toggleReveal();
+  } else if (e.key === "1" || e.key === "ArrowLeft") {
+    rate(false);
+  } else if (e.key === "2" || e.key === "ArrowRight") {
+    rate(true);
+  } else if (e.key.toLowerCase() === "r" || e.key.toLowerCase() === "p") {
+    if (current) playPronunciation(current, true);
+  }
+});
+
+// Unlock audio on first user gesture (iOS/Safari)
 function unlockAudio() {
   const ctx = getCtx();
   if (ctx && ctx.state === "suspended") ctx.resume().catch(() => {});
-  document.removeEventListener("touchstart", unlockAudio);
-  document.removeEventListener("click", unlockAudio);
+  if (pendingAutoPlay && current && settings.autoPlay) {
+    pendingAutoPlay = false;
+    playPronunciation(current, false);
+  }
 }
 document.addEventListener("touchstart", unlockAudio, { once: true });
 document.addEventListener("click", unlockAudio, { once: true });

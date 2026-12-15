@@ -13,41 +13,98 @@
 <style>
 :root{color-scheme:light;--bg:#f5f5f7;--card:#fff;--ink:#171719;--muted:#85858d;--line:#e8e8ed;--blue:#087cff;--green:#20a464;--red:#e05252;--shadow:0 8px 30px #20202a0a;--soft:#f7f7f9;--button:#f0f0f4;--nav-bg:#ffffffeb;--input-bg:#fff;--pill-bg:#e8f2ff;--pill-ink:#087cff;--img-bg:#eef1f6;--orange:#f5a623}
 :root[data-theme="dark"]{color-scheme:dark;--bg:#101114;--card:#1b1d22;--ink:#f3f4f6;--muted:#9a9da7;--line:#30333b;--blue:#4b9cff;--green:#42c982;--red:#ff7777;--shadow:0 8px 30px #0005;--soft:#252830;--button:#2a2d35;--nav-bg:#17191deb;--input-bg:#22252c;--pill-bg:#202f45;--pill-ink:#83baff;--img-bg:#2a2d35;--orange:#ffb84d}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",sans-serif;padding:env(safe-area-inset-top) 0 calc(82px + env(safe-area-inset-bottom));}
-header{padding:22px 22px 14px;display:flex;justify-content:space-between;align-items:center}h1{font-size:25px;letter-spacing:-.7px;margin:0;font-weight:750}.sub{color:var(--muted);font-size:13px;margin-top:5px}.pill{background:var(--pill-bg);color:var(--pill-ink);padding:7px 11px;border-radius:20px;font-size:12px;font-weight:650}
-main{max-width:620px;margin:auto;padding:0 16px}.panel{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:18px;margin:10px 0;box-shadow:var(--shadow)}
-.section-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}.section-head h2{font-size:16px;margin:0}.muted{color:var(--muted);font-size:12px}
-.progress{height:7px;background:var(--soft);border-radius:9px;overflow:hidden;margin:12px 0 8px}.bar{height:100%;background:var(--blue);width:0;transition:width .25s}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}.stat{background:var(--soft);border-radius:15px;padding:13px 10px}.stat b{font-size:22px;display:block}.stat span{font-size:11px;color:var(--muted)}
-.word-card{min-height:280px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:18px 15px 22px;cursor:pointer;user-select:none;position:relative;overflow:hidden}
-.word-img-wrap{width:100%;max-width:320px;height:150px;border-radius:16px;overflow:hidden;margin-bottom:14px;background:var(--img-bg);display:flex;align-items:center;justify-content:center;position:relative}
-.word-img-wrap img{width:100%;height:100%;object-fit:cover;display:block}
-.word-img-wrap .placeholder{font-size:48px;font-weight:700;color:var(--muted);opacity:.45;letter-spacing:-2px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",sans-serif;padding:env(safe-area-inset-top) 0 calc(82px + env(safe-area-inset-bottom));-webkit-tap-highlight-color:transparent}
+header{padding:22px 22px 14px;display:flex;justify-content:space-between;align-items:center}
+h1{font-size:25px;letter-spacing:-.7px;margin:0;font-weight:750}
+.sub{color:var(--muted);font-size:13px;margin-top:5px}
+.pill{background:var(--pill-bg);color:var(--pill-ink);padding:7px 11px;border-radius:20px;font-size:12px;font-weight:650}
+main{max-width:620px;margin:auto;padding:0 16px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:18px;margin:10px 0;box-shadow:var(--shadow)}
+.section-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.section-head h2{font-size:16px;margin:0}
+.muted{color:var(--muted);font-size:12px}
+.progress{height:7px;background:var(--soft);border-radius:9px;overflow:hidden;margin:12px 0 8px}
+.bar{height:100%;background:var(--blue);width:0;transition:width .25s}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.stat{background:var(--soft);border-radius:15px;padding:13px 10px}
+.stat b{font-size:22px;display:block}
+.stat span{font-size:11px;color:var(--muted)}
+.word-card{min-height:300px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:18px 15px 22px;cursor:pointer;user-select:none;position:relative;overflow:hidden}
+.word-img-wrap{width:100%;max-width:340px;height:165px;border-radius:16px;overflow:hidden;margin-bottom:14px;background:var(--img-bg);display:flex;align-items:center;justify-content:center;position:relative}
+.word-img-wrap img{width:100%;height:100%;object-fit:cover;display:block;transition:opacity .2s}
+.word-img-wrap .placeholder{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--muted)}
+.word-img-wrap .placeholder-letter{font-size:44px;font-weight:750;opacity:.45;letter-spacing:-2px;line-height:1}
+.word-img-wrap .placeholder-sub{font-size:11px;opacity:.65}
+.img-tools{position:absolute;right:8px;bottom:8px;display:flex;gap:6px;z-index:3}
+.img-mini-btn{width:30px;height:30px;border-radius:50%;border:0;background:rgba(18,20,24,.58);color:#fff;font-size:13px;padding:0;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(6px);cursor:pointer}
+.img-mini-btn:active{transform:scale(.9)}
+.img-loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.04);font-size:12px;color:var(--muted);pointer-events:none}
 .word{font-size:34px;font-weight:750;letter-spacing:-1px;overflow-wrap:anywhere;margin:4px 0 2px}
 .phonetic{font-size:14px;color:var(--muted);margin-bottom:6px;min-height:18px}
-.hint{color:var(--muted);font-size:13px;margin-top:10px}.meaning{font-size:19px;font-weight:650;margin-top:12px;line-height:1.4}.example{font-size:13px;color:var(--muted);line-height:1.5;margin-top:10px;max-width:90%}
+.hint{color:var(--muted);font-size:13px;margin-top:10px}
+.meaning{font-size:19px;font-weight:650;margin-top:12px;line-height:1.4}
+.example{font-size:13px;color:var(--muted);line-height:1.5;margin-top:10px;max-width:92%}
 .audio-row{display:flex;gap:8px;margin-top:12px;align-items:center;justify-content:center}
-.icon-btn{width:42px;height:42px;border-radius:50%;border:0;background:var(--button);color:var(--ink);font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:transform .12s}
-.icon-btn:active{transform:scale(.92)}.icon-btn.playing{background:var(--pill-bg);color:var(--pill-ink)}
-.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}button{border:0;border-radius:14px;padding:14px 12px;font-size:14px;font-weight:650;cursor:pointer;background:var(--button);color:var(--ink)}button:active{transform:scale(.985)}.primary{background:var(--blue);color:white}.know{background:#e8f7ef;color:#16834e}.miss{background:#fff0f0;color:#c43c3c}.wide{width:100%;margin-top:10px}
-:root[data-theme="dark"] .know{background:#1a3a2a;color:#42c982}:root[data-theme="dark"] .miss{background:#3a2222;color:#ff7777}
+.icon-btn{width:42px;height:42px;border-radius:50%;border:0;background:var(--button);color:var(--ink);font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:transform .12s;padding:0}
+.icon-btn:active{transform:scale(.92)}
+.icon-btn.playing{background:var(--pill-bg);color:var(--pill-ink)}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+button{border:0;border-radius:14px;padding:14px 12px;font-size:14px;font-weight:650;cursor:pointer;background:var(--button);color:var(--ink)}
+button:active{transform:scale(.985)}
+button:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.primary{background:var(--blue);color:white}
+.know{background:#e8f7ef;color:#16834e}
+.miss{background:#fff0f0;color:#c43c3c}
+.wide{width:100%;margin-top:10px}
+:root[data-theme="dark"] .know{background:#1a3a2a;color:#42c982}
+:root[data-theme="dark"] .miss{background:#3a2222;color:#ff7777}
 nav{position:fixed;bottom:0;left:0;right:0;padding:9px 10px calc(9px + env(safe-area-inset-bottom));background:var(--nav-bg);backdrop-filter:blur(18px);border-top:1px solid var(--line);display:flex;justify-content:space-around;z-index:5}
-nav button{background:none;color:#777;padding:7px 12px;font-size:11px;display:flex;flex-direction:column;gap:4px;align-items:center}nav button.active{color:var(--blue)}nav .ico{font-size:19px}
-input,textarea,select{width:100%;border:1px solid var(--line);border-radius:13px;padding:13px;font:inherit;background:var(--input-bg);color:var(--ink);margin:6px 0 12px;outline:none}label{font-size:12px;color:var(--muted)}textarea{min-height:100px;resize:vertical}
-.list-row{display:flex;justify-content:space-between;gap:10px;padding:13px 0;border-bottom:1px solid var(--line);align-items:center}.list-row:last-child{border:0}.list-row b{font-size:15px}.tag{font-size:11px;color:var(--muted)}.empty{text-align:center;padding:35px 10px;color:var(--muted);font-size:13px}
-.hidden{display:none!important}.toast{position:fixed;top:calc(env(safe-area-inset-top) + 12px);left:50%;transform:translateX(-50%);background:#222;color:white;padding:10px 16px;border-radius:20px;font-size:12px;z-index:10;box-shadow:0 4px 20px #0004}
-.feedback{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:64px;pointer-events:none;opacity:0;transition:opacity .25s;z-index:2}.feedback.show{opacity:1}
-.settings-row{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}.settings-row:last-child{border:0}
-.toggle{width:46px;height:28px;border-radius:14px;background:var(--line);position:relative;cursor:pointer;transition:background .2s;flex-shrink:0}.toggle.on{background:var(--blue)}.toggle::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 1px 3px #0003}.toggle.on::after{transform:translateX(18px)}
+nav button{background:none;color:#777;padding:7px 12px;font-size:11px;display:flex;flex-direction:column;gap:4px;align-items:center}
+nav button.active{color:var(--blue)}
+nav .ico{font-size:19px}
+input,textarea,select{width:100%;border:1px solid var(--line);border-radius:13px;padding:13px;font:inherit;background:var(--input-bg);color:var(--ink);margin:6px 0 12px;outline:none}
+input:focus,textarea:focus,select:focus{border-color:var(--blue)}
+label{font-size:12px;color:var(--muted)}
+textarea{min-height:100px;resize:vertical}
+.list-row{display:flex;justify-content:space-between;gap:10px;padding:13px 0;border-bottom:1px solid var(--line);align-items:center}
+.list-row:last-child{border:0}
+.list-row b{font-size:15px}
+.tag{font-size:11px;color:var(--muted)}
+.empty{text-align:center;padding:35px 10px;color:var(--muted);font-size:13px}
+.hidden{display:none!important}
+.toast{position:fixed;top:calc(env(safe-area-inset-top) + 12px);left:50%;transform:translateX(-50%);background:#222;color:white;padding:10px 16px;border-radius:20px;font-size:12px;z-index:20;box-shadow:0 4px 20px #0004;max-width:88vw;text-align:center}
+.feedback{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:64px;pointer-events:none;opacity:0;transition:opacity .25s;z-index:4}
+.feedback.show{opacity:1}
+.settings-row{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);gap:12px}
+.settings-row:last-child{border:0}
+.toggle{width:46px;height:28px;border-radius:14px;background:var(--line);position:relative;cursor:pointer;transition:background .2s;flex-shrink:0}
+.toggle.on{background:var(--blue)}
+.toggle::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 1px 3px #0003}
+.toggle.on::after{transform:translateX(18px)}
 .filter-bar{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
 .filter-chip{padding:7px 12px;border-radius:20px;font-size:12px;font-weight:600;background:var(--soft);color:var(--muted);border:0;cursor:pointer}
 .filter-chip.active{background:var(--pill-bg);color:var(--pill-ink)}
-.badge{display:inline-block;padding:2px 7px;border-radius:8px;font-size:10px;font-weight:650;margin-left:4px}
-.badge.new{background:#e8f2ff;color:#087cff}.badge.learning{background:#fff4e0;color:#c47a00}.badge.mastered{background:#e8f7ef;color:#16834e}
-:root[data-theme="dark"] .badge.new{background:#202f45;color:#83baff}:root[data-theme="dark"] .badge.learning{background:#3a2e1a;color:#ffb84d}:root[data-theme="dark"] .badge.mastered{background:#1a3a2a;color:#42c982}
+.badge{display:inline-block;padding:2px 7px;border-radius:8px;font-size:10px;font-weight:650;margin-left:4px;vertical-align:middle}
+.badge.new{background:#e8f2ff;color:#087cff}
+.badge.learning{background:#fff4e0;color:#c47a00}
+.badge.mastered{background:#e8f7ef;color:#16834e}
+:root[data-theme="dark"] .badge.new{background:#202f45;color:#83baff}
+:root[data-theme="dark"] .badge.learning{background:#3a2e1a;color:#ffb84d}
+:root[data-theme="dark"] .badge.mastered{background:#1a3a2a;color:#42c982}
 .plan-box{background:var(--soft);border-radius:14px;padding:12px 14px;margin-top:8px;font-size:13px;line-height:1.55}
 .plan-box b{font-weight:650}
 select.daily-select{width:auto;min-width:90px;padding:8px 12px;margin:0;font-size:14px}
+.row-actions{display:flex;gap:6px;flex-shrink:0;align-items:center}
+.mini-btn{padding:6px 10px;border-radius:10px;font-size:12px;background:var(--soft);color:var(--ink)}
+.mini-btn.danger{color:var(--red)}
+.search-input{margin:0 0 12px;padding:10px 13px;font-size:13px}
+.kbd-tip{font-size:11px;color:var(--muted);text-align:center;margin-top:10px}
+.modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px;z-index:30}
+.modal{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px;width:100%;max-width:420px;box-shadow:var(--shadow)}
+.modal h3{margin:0 0 12px;font-size:16px}
+.modal-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
+@media(max-width:640px){.kbd-tip{display:none}}
 @media(min-width:600px){header{padding-top:35px}main{padding:0 22px}}
 </style>
 </head>
@@ -55,7 +112,7 @@ select.daily-select{width:auto;min-width:90px;padding:8px 12px;margin:0;font-siz
 <header>
   <div>
     <h1>WordMate</h1>
-    <div class="sub">每日计划 · 分类复习 · 强制发音</div>
+    <div class="sub">每日计划 · 智能配图 · 在线发音</div>
   </div>
   <div style="display:flex;align-items:center;gap:8px">
     <button id="themeToggle" aria-label="切换深色模式" style="padding:9px 12px;border-radius:20px;font-size:12px">☾ 深色</button>
@@ -81,8 +138,16 @@ select.daily-select{width:auto;min-width:90px;padding:8px 12px;margin:0;font-siz
     <div class="word-card" id="wordCard" role="button" tabindex="0" aria-label="点击翻面">
       <div class="feedback" id="cardFeedback"></div>
       <div class="word-img-wrap" id="imgWrap">
-        <div class="placeholder" id="imgPlaceholder">?</div>
-        <img id="wordImg" class="hidden" alt="单词配图" loading="lazy">
+        <div class="placeholder" id="imgPlaceholder">
+          <div class="placeholder-letter" id="imgPlaceholderLetter">?</div>
+          <div class="placeholder-sub" id="imgPlaceholderSub"></div>
+        </div>
+        <img id="wordImg" class="hidden" alt="单词配图" referrerpolicy="no-referrer">
+        <div class="img-loading hidden" id="imgLoading">匹配图片中…</div>
+        <div class="img-tools hidden" id="imgTools">
+          <button class="img-mini-btn" id="refreshImgBtn" type="button" title="换一张配图" aria-label="换一张配图">🔄</button>
+          <button class="img-mini-btn" id="editImgBtn" type="button" title="自定义图片链接" aria-label="自定义图片链接">🖼</button>
+        </div>
       </div>
       <div class="muted" id="cardMode">今日单词</div>
       <div class="word" id="frontWord">resistant</div>
@@ -91,14 +156,15 @@ select.daily-select{width:auto;min-width:90px;padding:8px 12px;margin:0;font-siz
       <div class="meaning hidden" id="backMeaning">抵制的；有抵抗力的</div>
       <div class="example hidden" id="backExample"></div>
       <div class="audio-row">
-        <button class="icon-btn" id="playAudioBtn" title="播放发音" aria-label="播放发音">🔊</button>
+        <button class="icon-btn" id="playAudioBtn" type="button" title="播放发音" aria-label="播放发音">🔊</button>
       </div>
     </div>
     <div class="actions">
-      <button class="miss" id="againBtn">× 还不熟</button>
-      <button class="know" id="knowBtn">✓ 已掌握</button>
+      <button class="miss" id="againBtn" type="button">× 还不熟</button>
+      <button class="know" id="knowBtn" type="button">✓ 已掌握</button>
     </div>
-    <button class="wide primary" id="revealBtn">显示中文释义</button>
+    <button class="wide primary" id="revealBtn" type="button">显示中文释义</button>
+    <div class="kbd-tip">快捷键：空格 翻面 · ←/1 还不熟 · →/2 已掌握 · R 朗读</div>
   </div>
 
   <div class="panel">
@@ -115,7 +181,14 @@ select.daily-select{width:auto;min-width:90px;padding:8px 12px;margin:0;font-siz
       </select>
     </div>
     <div class="settings-row">
-      <div><b style="font-size:14px">自动播放发音</b><div class="muted">新卡片出现时自动朗读（推荐开启）</div></div>
+      <div><b style="font-size:14px">发音口音</b><div class="muted">使用有道在线发音（国内直连）</div></div>
+      <select class="daily-select" id="accentSelect">
+        <option value="2">美式 US</option>
+        <option value="1">英式 UK</option>
+      </select>
+    </div>
+    <div class="settings-row">
+      <div><b style="font-size:14px">自动播放发音</b><div class="muted">新卡片出现时自动朗读</div></div>
       <div class="toggle on" id="autoPlayToggle" role="switch" aria-checked="true"></div>
     </div>
     <div class="settings-row">
@@ -123,20 +196,21 @@ select.daily-select{width:auto;min-width:90px;padding:8px 12px;margin:0;font-siz
       <div class="toggle on" id="sfxToggle" role="switch" aria-checked="true"></div>
     </div>
     <div class="settings-row">
-      <div><b style="font-size:14px">尝试自动配图</b><div class="muted">根据单词关键词尝试拉取网络图片（不稳定）</div></div>
-      <div class="toggle" id="autoImgToggle" role="switch" aria-checked="false"></div>
+      <div><b style="font-size:14px">自动匹配配图</b><div class="muted">使用必应国内缩略图自动匹配单词配图</div></div>
+      <div class="toggle on" id="autoImgToggle" role="switch" aria-checked="true"></div>
     </div>
   </div>
 
   <div class="panel">
     <div class="section-head"><h2>学习建议</h2><span class="muted">间隔复习 + 日期编排</span></div>
-    <div class="muted" style="line-height:1.7">系统每天按「未学习优先 → 到期复习 → 已学过穿插」编排。标记掌握的词会拉长复习间隔；标记不熟的会很快再次出现。每个词出现时都会尝试播放发音。</div>
+    <div class="muted" style="line-height:1.7">系统每天按「未学习优先 → 到期复习 → 已学过穿插」编排。标记掌握的词会拉长复习间隔；标记不熟的会在本轮稍后再次出现，直到掌握为止。</div>
   </div>
 </section>
 
 <section id="library" class="hidden">
   <div class="panel">
     <div class="section-head"><h2>我的词库</h2><span class="muted" id="libCount"></span></div>
+    <input class="search-input" id="libSearch" placeholder="搜索英文或中文释义…">
     <div class="filter-bar" id="filterBar">
       <button class="filter-chip active" data-filter="all">全部</button>
       <button class="filter-chip" data-filter="new">未学习</button>
@@ -153,17 +227,19 @@ select.daily-select{width:auto;min-width:90px;padding:8px 12px;margin:0;font-siz
     <input id="newMeaning" placeholder="例如：有韧性的；能复原的">
     <label>例句（选填）</label>
     <input id="newExample" placeholder="例句或短语">
-    <label>配图链接（选填）</label>
+    <label>配图链接（选填，留空将自动匹配）</label>
     <input id="newImage" placeholder="https://... 图片地址（可留空）">
-    <button class="primary wide" id="addBtn">添加到词库</button>
-    <div class="muted" style="margin-top:10px">批量导入格式：英文,中文释义,例句,图片链接</div>
+    <button class="primary wide" id="addBtn" type="button">添加到词库</button>
+    <div class="muted" style="margin-top:12px">批量导入格式（支持英文逗号、Tab 制表符）：英文,中文释义,例句,图片链接</div>
     <textarea id="bulkText" placeholder="resilient,有韧性的,be resilient to change,"></textarea>
-    <button class="wide" id="importBtn">批量导入</button>
+    <button class="wide" id="importBtn" type="button">批量导入</button>
   </div>
   <div class="panel">
     <h2 style="font-size:16px;margin:0 0 8px">数据管理</h2>
-    <button class="wide" id="exportBtn">导出词库备份（JSON）</button>
-    <button class="wide" id="resetBtn">恢复初始示例词库</button>
+    <button class="wide" id="exportBtn" type="button">导出词库备份（JSON）</button>
+    <button class="wide" id="importJsonBtn" type="button">恢复 JSON 备份</button>
+    <input type="file" id="importJsonFile" accept=".json,application/json" class="hidden">
+    <button class="wide" id="resetBtn" type="button" style="color:var(--red)">恢复初始示例词库</button>
   </div>
 </section>
 
@@ -193,6 +269,26 @@ select.daily-select{width:auto;min-width:90px;padding:8px 12px;margin:0;font-siz
   <button data-tab="library"><span class="ico">▤</span>词库</button>
   <button data-tab="stats"><span class="ico">▥</span>统计</button>
 </nav>
+
+<div class="modal-backdrop hidden" id="editModal">
+  <div class="modal">
+    <h3>编辑单词</h3>
+    <input type="hidden" id="editId">
+    <label>英文单词</label>
+    <input id="editWord">
+    <label>中文释义</label>
+    <input id="editMeaning">
+    <label>例句（选填）</label>
+    <input id="editExample">
+    <label>配图链接（留空则自动匹配）</label>
+    <input id="editImage" placeholder="https://...">
+    <div class="modal-actions">
+      <button type="button" id="cancelEditBtn">取消</button>
+      <button type="button" class="primary" id="saveEditBtn">保存修改</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast hidden" id="toast"></div>
 <script src="app.js"></script>
 </body>
