@@ -10,6 +10,15 @@ const initial = [
   ["nuanced", "adj. 微妙的；细致入微的", "She gave a nuanced analysis of the problem.", ""]
 ];
 
+const FALLBACK_MEANINGS = [
+  "adj. 模糊的；不清楚的",
+  "v. 忽略；忽视",
+  "n. 障碍；阻碍",
+  "adj. 暂时的；临时的",
+  "v. 妥协；折中",
+  "n. 趋势；倾向"
+];
+
 const KEY = "wordmate_v3";
 const THEME_KEY = "wordmate_theme";
 const SETTINGS_KEY = "wordmate_settings_v3";
@@ -76,7 +85,6 @@ if (!data) {
   }
   localStorage.setItem(KEY, JSON.stringify(data));
 } else if (Array.isArray(data.words)) {
-  // Clean up any previously saved broken loremflickr URLs from v3
   let migrated = false;
   data.words.forEach(w => {
     if (w.image && w.image.includes("loremflickr.com")) {
@@ -97,21 +105,25 @@ function applyTheme(theme) {
   const dark = theme === "dark";
   const meta = $("themeColorMeta");
   if (meta) meta.setAttribute("content", dark ? "#101114" : "#f5f5f7");
-  const btn = $("themeToggle");
-  if (btn) {
-    btn.textContent = dark ? "☀ 浅色" : "☾ 深色";
-    btn.setAttribute("aria-pressed", String(dark));
+  const toggle = $("darkModeToggle");
+  if (toggle) {
+    toggle.classList.toggle("on", dark);
+    toggle.setAttribute("aria-checked", String(dark));
   }
 }
 
 function initTheme() {
   const saved = localStorage.getItem(THEME_KEY) || "light";
   applyTheme(saved);
-  $("themeToggle").onclick = () => {
-    const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-    localStorage.setItem(THEME_KEY, next);
-    applyTheme(next);
-  };
+  const toggle = $("darkModeToggle");
+  if (toggle) {
+    toggle.onclick = () => {
+      const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+      localStorage.setItem(THEME_KEY, next);
+      applyTheme(next);
+      playSfx("click");
+    };
+  }
 }
 
 // ---------- Settings ----------
@@ -123,6 +135,7 @@ let settings = Object.assign(
     dailyTarget: 10,
     autoImg: true,
     accent: "2",
+    studyMode: "flashcard",
     autoImgMigrated: true
   },
   rawSettings || {}
@@ -137,12 +150,54 @@ function saveSettings() {
   localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
 }
 
+function syncModeUI() {
+  const mode = settings.studyMode === "quiz" ? "quiz" : "flashcard";
+  document.querySelectorAll("#modeSeg button").forEach(b => {
+    b.classList.toggle("active", b.dataset.mode === mode);
+  });
+  const modeSel = $("studyModeSelect");
+  if (modeSel) modeSel.value = mode;
+  const tip = $("kbdTip");
+  if (tip) {
+    tip.textContent =
+      mode === "quiz"
+        ? "快捷键：1-4 选择释义 · R 朗读"
+        : "快捷键：空格 翻面 · ←/1 还不熟 · →/2 已掌握 · R 朗读";
+  }
+}
+
+function setStudyMode(mode) {
+  settings.studyMode = mode === "quiz" ? "quiz" : "flashcard";
+  saveSettings();
+  syncModeUI();
+  nextCard();
+}
+
 function initSettings() {
   const autoToggle = $("autoPlayToggle");
   const sfxToggle = $("sfxToggle");
   const autoImgToggle = $("autoImgToggle");
   const dailySelect = $("dailyTargetSelect");
   const accentSelect = $("accentSelect");
+  const studyModeSelect = $("studyModeSelect");
+
+  syncModeUI();
+
+  if (studyModeSelect) {
+    studyModeSelect.onchange = () => {
+      setStudyMode(studyModeSelect.value);
+      playSfx("click");
+      toast(settings.studyMode === "quiz" ? "已切换为选义测验" : "已切换为翻卡记忆");
+    };
+  }
+
+  document.querySelectorAll("#modeSeg button").forEach(b => {
+    b.onclick = () => {
+      if (settings.studyMode === b.dataset.mode) return;
+      setStudyMode(b.dataset.mode);
+      playSfx("click");
+    };
+  });
 
   if (dailySelect) {
     dailySelect.value = String(settings.dailyTarget || 10);
@@ -185,7 +240,7 @@ function initSettings() {
   wireToggle(sfxToggle, "sfx");
   wireToggle(autoImgToggle, "autoImg", enabled => {
     if (current) loadWordImage(current, 0);
-    toast(enabled ? "已开启自动配图" : "已关闭自动配图");
+    toast(enabled ? "已开启词义自动配图" : "已关闭自动配图");
   });
 }
 
@@ -238,7 +293,7 @@ function playSfx(name) {
   }
 }
 
-// ---------- Audio (China-accessible primary: Youdao Dictvoice + DictionaryAPI + Web Speech fallback) ----------
+// ---------- Audio (Youdao China-direct + DictionaryAPI + Web Speech fallback) ----------
 let currentAudio = null;
 let pendingAutoPlay = false;
 
@@ -289,7 +344,6 @@ function playAudioUrl(url, onFail) {
   a.onerror = fail;
   a.play().catch(err => {
     if (err && err.name === "NotAllowedError") {
-      // Autoplay blocked before first user gesture
       pendingAutoPlay = true;
       if (btn) btn.classList.remove("playing");
       if (currentAudio === a) currentAudio = null;
@@ -358,12 +412,13 @@ async function enrichWord(w) {
   return w;
 }
 
-// ---------- China-accessible Image Matching Engine ----------
+// ---------- Meaning-based Image Matching Engine (China-accessible, no VPN) ----------
 function cleanMeaningForQuery(meaning) {
   if (!meaning) return "";
   return String(meaning)
     .replace(/\b(adj|adv|n|v|vt|vi|prep|conj|pron|int|num|art)\.\s*/gi, "")
     .split(/[；;，,\/]/)[0]
+    .replace(/[的了着]$/, "")
     .trim()
     .slice(0, 14);
 }
@@ -383,12 +438,20 @@ function buildImageCandidates(w, variantOffset = 0) {
 
   const word = w.word.trim();
   const cn = cleanMeaningForQuery(w.meaning);
-  const queries = [
-    cn ? `${word} ${cn}` : `${word} english`,
-    `${word} illustration`,
-    cn ? `${cn} 摄影` : `${word} concept`,
-    `${word} scene`
-  ];
+  // Prioritize Chinese meaning + visual scene/illustration queries so images depict the meaning instead of English text cards
+  const queries = cn
+    ? [
+        `${cn} 场景`,
+        `${cn} 插画`,
+        `${cn} 摄影`,
+        `${word} visual concept illustration`
+      ]
+    : [
+        `${word} visual concept illustration`,
+        `${word} scene photo`,
+        `${word} metaphor drawing`
+      ];
+
   const hosts = [
     q => `https://tse1-mm.cn.bing.net/th?q=${encodeURIComponent(q)}&w=640&h=360&c=7&rs=1&p=0&dpr=2`,
     q => `https://tse2-mm.cn.bing.net/th?q=${encodeURIComponent(q)}&w=640&h=360&c=7&rs=1&p=0`,
@@ -484,7 +547,6 @@ function loadWordImage(w, variantOffset = 0) {
     img.onerror = () => {
       clearTimeout(attemptTimer);
       if (token !== imgLoadToken) return;
-      // If a custom URL failed, do not wipe it silently, just fall back
       tryNext();
     };
     img.src = cand.url;
@@ -493,7 +555,7 @@ function loadWordImage(w, variantOffset = 0) {
   tryNext();
 }
 
-// ---------- Core scheduling (local date-aware, session requeue for missed words) ----------
+// ---------- Core scheduling ----------
 function save() {
   localStorage.setItem(KEY, JSON.stringify(data));
 }
@@ -522,7 +584,6 @@ function statusBadge(w) {
   return '<span class="badge new">未学习</span>';
 }
 
-// Track missed words in current session so they reappear at the back of the queue
 let sessionMissedOrder = [];
 
 function dailyQueue() {
@@ -537,7 +598,6 @@ function dailyQueue() {
   const extra = pool.filter(w => !isNew(w) && !isDue(w));
 
   const ordered = [...unseen, ...dueReview, ...extra].slice(0, remainingQuota);
-  // Push session-missed words to the back so user sees other words before retrying them
   const missedSet = new Set(sessionMissedOrder);
   const front = ordered.filter(w => !missedSet.has(w.id));
   const back = sessionMissedOrder
@@ -556,6 +616,7 @@ function planSummary(q) {
 }
 
 let queue = [], current = null, revealed = false, isTransitioning = false;
+let quizAnswered = false;
 let libFilter = "all";
 let libSearchQuery = "";
 
@@ -567,11 +628,70 @@ function showFeedback(emoji) {
   setTimeout(() => el.classList.remove("show"), 420);
 }
 
+function buildQuizOptions(targetWord) {
+  const container = $("quizOptions");
+  if (!container || !targetWord) return;
+
+  const others = data.words
+    .filter(w => w.id !== targetWord.id && w.meaning && w.meaning !== targetWord.meaning)
+    .map(w => w.meaning);
+
+  // Shuffle helper
+  const shuffle = arr => {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  };
+
+  let distractors = shuffle([...new Set(others)]).slice(0, 3);
+  if (distractors.length < 3) {
+    const extraPool = shuffle(FALLBACK_MEANINGS.filter(m => m !== targetWord.meaning && !distractors.includes(m)));
+    distractors = distractors.concat(extraPool.slice(0, 3 - distractors.length));
+  }
+
+  const options = shuffle([
+    { text: targetWord.meaning, isCorrect: true },
+    ...distractors.map(text => ({ text, isCorrect: false }))
+  ]);
+
+  container.innerHTML = options
+    .map(
+      (opt, idx) => `<button type="button" class="quiz-opt" data-correct="${opt.isCorrect}" data-idx="${idx}">
+        <span class="opt-key">${idx + 1}</span>
+        <span>${esc(opt.text)}</span>
+      </button>`
+    )
+    .join("");
+}
+
+function handleQuizPick(btn) {
+  if (!current || quizAnswered || isTransitioning) return;
+  quizAnswered = true;
+  const isCorrect = btn.dataset.correct === "true";
+  const allBtns = Array.from(document.querySelectorAll("#quizOptions .quiz-opt"));
+  allBtns.forEach(b => {
+    b.disabled = true;
+    if (b.dataset.correct === "true") b.classList.add("correct");
+  });
+  if (!isCorrect) btn.classList.add("wrong");
+
+  if (current.example) {
+    $("backExample").classList.remove("hidden");
+  }
+  $("tapHint").classList.add("hidden");
+
+  rate(isCorrect, 750);
+}
+
 function nextCard() {
   stopAudio();
   queue = dailyQueue();
   current = queue[0] || null;
   revealed = false;
+  quizAnswered = false;
   $("backMeaning").classList.add("hidden");
   $("backExample").classList.add("hidden");
   $("tapHint").classList.remove("hidden");
@@ -580,6 +700,10 @@ function nextCard() {
   $("knowBtn").disabled = !current;
   $("playAudioBtn").disabled = !current;
 
+  const isQuiz = settings.studyMode === "quiz";
+  $("flashcardControls").classList.toggle("hidden", isQuiz || !current);
+  $("quizControls").classList.toggle("hidden", !isQuiz || !current);
+
   const planEl = $("planBox");
   if (planEl) planEl.textContent = planSummary(queue);
 
@@ -587,8 +711,10 @@ function nextCard() {
     $("frontWord").textContent = "今日任务完成";
     $("cardMode").textContent = "做得不错";
     $("phoneticText").textContent = "";
-    $("tapHint").textContent = "可以去词库添加新词，或调高每日学习数量";
+    $("tapHint").textContent = "可以去词库添加新词，或在设置中调高每日数量";
     $("revealBtn").classList.add("hidden");
+    $("flashcardControls").classList.add("hidden");
+    $("quizControls").classList.add("hidden");
     $("queueLabel").textContent = "已完成";
     loadWordImage(null);
     playSfx("done");
@@ -601,7 +727,11 @@ function nextCard() {
   $("backExample").textContent = current.example || "";
   $("phoneticText").textContent = current.phonetic || "";
   $("queueLabel").textContent = "剩余 " + queue.length + " 个";
-  $("tapHint").textContent = "轻点卡片查看释义 · 点喇叭听发音";
+  $("tapHint").textContent = isQuiz ? "请从下方选出正确的中文释义" : "轻点卡片查看释义 · 点喇叭听发音";
+
+  if (isQuiz) {
+    buildQuizOptions(current);
+  }
 
   const vOffset = imgVariantMap[current.id] || 0;
   loadWordImage(current, vOffset);
@@ -616,7 +746,7 @@ function nextCard() {
 }
 
 function toggleReveal() {
-  if (!current) return;
+  if (!current || settings.studyMode === "quiz") return;
   revealed = !revealed;
   $("backMeaning").classList.toggle("hidden", !revealed);
   $("backExample").classList.toggle("hidden", !(revealed && current.example));
@@ -626,14 +756,14 @@ function toggleReveal() {
 }
 
 function reveal() {
-  if (!current || revealed) return;
+  if (!current || revealed || settings.studyMode === "quiz") return;
   toggleReveal();
 }
 
-function rate(known) {
+function rate(known, delayMs = 380) {
   if (!current || isTransitioning) return;
   isTransitioning = true;
-  if (!revealed) reveal();
+  if (settings.studyMode !== "quiz" && !revealed) reveal();
   const w = current;
   const d = today();
   if (!w.firstSeen) w.firstSeen = d;
@@ -673,7 +803,7 @@ function rate(known) {
   setTimeout(() => {
     isTransitioning = false;
     refresh();
-  }, 380);
+  }, delayMs);
 }
 
 function refresh() {
@@ -789,7 +919,6 @@ function parseBulkLine(line) {
   if (line.includes("\t")) {
     return line.split("\t").map(s => s.trim());
   }
-  // Support quoted CSV or simple comma/Chinese comma
   const cols = [];
   let cur = "", inQuotes = false;
   for (let i = 0; i < line.length; i++) {
@@ -820,6 +949,11 @@ $("playAudioBtn").onclick = e => {
   if (current) playPronunciation(current, true);
 };
 
+$("quizOptions").onclick = e => {
+  const btn = e.target.closest(".quiz-opt");
+  if (btn) handleQuizPick(btn);
+};
+
 $("refreshImgBtn").onclick = e => {
   e.stopPropagation();
   if (!current) return;
@@ -829,7 +963,7 @@ $("refreshImgBtn").onclick = e => {
   current.image = "";
   save();
   loadWordImage(current, nextVar);
-  toast("正在切换配图…");
+  toast("正在切换词义配图…");
 };
 
 $("editImgBtn").onclick = e => {
@@ -838,7 +972,6 @@ $("editImgBtn").onclick = e => {
   openEditModal(current);
 };
 
-// Library list delegated actions
 $("wordList").onclick = e => {
   const btn = e.target.closest("button[data-action]");
   if (!btn) return;
@@ -886,12 +1019,15 @@ $("saveEditBtn").onclick = () => {
     return;
   }
   const wordChanged = nw.toLowerCase() !== w.word.toLowerCase();
+  const meaningChanged = nm !== w.meaning;
   w.word = nw;
   w.meaning = nm;
   w.example = $("editExample").value.trim();
   w.image = $("editImage").value.trim();
-  if (wordChanged) {
+  if (wordChanged || meaningChanged) {
     w.autoImage = "";
+  }
+  if (wordChanged) {
     w.audio = "";
     w.phonetic = "";
   }
@@ -901,7 +1037,6 @@ $("saveEditBtn").onclick = () => {
   toast("已保存修改");
 };
 
-// Library search & filters
 $("libSearch").oninput = e => {
   libSearchQuery = e.target.value.trim();
   renderList();
@@ -1011,9 +1146,11 @@ $("resetBtn").onclick = () => {
 document.querySelectorAll("nav button").forEach(b => {
   b.onclick = () => {
     document.querySelectorAll("nav button").forEach(x => x.classList.toggle("active", x === b));
-    ["home", "library", "stats"].forEach(x => $(x).classList.toggle("hidden", x !== b.dataset.tab));
+    ["home", "library", "stats", "settings"].forEach(x => $(x).classList.toggle("hidden", x !== b.dataset.tab));
     if (b.dataset.tab !== "home") stopAudio();
-    refresh();
+    if (b.dataset.tab === "home" || b.dataset.tab === "library" || b.dataset.tab === "stats") {
+      refresh();
+    }
     playSfx("click");
   };
 });
@@ -1026,6 +1163,17 @@ document.addEventListener("keydown", e => {
   }
   if ($("home").classList.contains("hidden")) return;
   if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) return;
+  if (e.key.toLowerCase() === "r" || e.key.toLowerCase() === "p") {
+    if (current) playPronunciation(current, true);
+    return;
+  }
+  if (settings.studyMode === "quiz") {
+    if (["1", "2", "3", "4"].includes(e.key)) {
+      const btn = document.querySelector(`#quizOptions .quiz-opt[data-idx="${Number(e.key) - 1}"]`);
+      if (btn) handleQuizPick(btn);
+    }
+    return;
+  }
   if (e.code === "Space" || e.key === "Enter") {
     e.preventDefault();
     toggleReveal();
@@ -1033,8 +1181,6 @@ document.addEventListener("keydown", e => {
     rate(false);
   } else if (e.key === "2" || e.key === "ArrowRight") {
     rate(true);
-  } else if (e.key.toLowerCase() === "r" || e.key.toLowerCase() === "p") {
-    if (current) playPronunciation(current, true);
   }
 });
 

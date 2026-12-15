@@ -1,4 +1,4 @@
-const CACHE = 'wordmate-v5';
+const CACHE = 'wordmate-v6';
 const ASSETS = ['./', './index.html', './app.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -18,7 +18,6 @@ self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || url.origin !== self.location.origin) {
     return;
   }
-  // Network-first for HTML/JS/manifest so app updates take effect immediately
   e.respondWith(
     fetch(e.request)
       .then(res => {
