@@ -10,13 +10,107 @@ const initial = [
   ["nuanced", "adj. 微妙的；细致入微的", "She gave a nuanced analysis of the problem.", ""]
 ];
 
-const FALLBACK_MEANINGS = [
-  "adj. 模糊的；不清楚的",
-  "v. 忽略；忽视",
-  "n. 障碍；阻碍",
-  "adj. 暂时的；临时的",
-  "v. 妥协；折中",
-  "n. 趋势；倾向"
+// Curated confusable word groups + rich built-in pool for morphological/semantic distractor matching
+const CONFUSABLE_GROUPS = [
+  [
+    ["resistant", "adj. 抵制的；有抵抗力的"],
+    ["resilient", "adj. 有韧性的；能复原的"],
+    ["consistent", "adj. 一致的；始终如一的"],
+    ["persistent", "adj. 坚持不懈的；持续的"],
+    ["insistent", "adj. 坚持的；坚决要求的"]
+  ],
+  [
+    ["grounds", "n. 理由；根据"],
+    ["bounds", "n. 界限；范围"],
+    ["foundations", "n. 基础；地基"],
+    ["rounds", "n. 回合；轮次"]
+  ],
+  [
+    ["withstand", "v. 经受住；承受"],
+    ["withdraw", "v. 撤回；退出"],
+    ["withhold", "v. 扣留；隐瞒"],
+    ["standby", "v. 备用；待命"]
+  ],
+  [
+    ["ego", "n. 自我；自尊心"],
+    ["echo", "n. 回声；共鸣"],
+    ["ergo", "adv. 因此；所以"],
+    ["ethos", "n. 精神气质；风气"]
+  ],
+  [
+    ["justifications", "n. 正当理由；辩解"],
+    ["qualifications", "n. 资格；资历"],
+    ["notifications", "n. 通知；通告"],
+    ["modifications", "n. 修改；改进"],
+    ["clarifications", "n. 澄清；说明"]
+  ],
+  [
+    ["bolster", "v. 支持；增强；巩固"],
+    ["foster", "v. 培养；促进"],
+    ["bother", "v. 打扰；使烦恼"],
+    ["boast", "v. 夸耀；拥有"]
+  ],
+  [
+    ["fallacies", "n. 谬论；谬误"],
+    ["fantasies", "n. 幻想；空想"],
+    ["facilities", "n. 设施；设备"],
+    ["faculties", "n. 能力；院系"]
+  ],
+  [
+    ["knee-jerk", "adj. 下意识的；未经思考的"],
+    ["short-sighted", "adj. 目光短浅的；欠考虑的"],
+    ["clear-cut", "adj. 明确的；清晰的"],
+    ["heartfelt", "adj. 衷心的；诚挚的"]
+  ],
+  [
+    ["nuanced", "adj. 微妙的；细致入微的"],
+    ["balanced", "adj. 平衡的；均衡的"],
+    ["biased", "adj. 有偏见的；片面的"],
+    ["pronounced", "adj. 显著的；明显的"]
+  ]
+];
+
+const EXTRA_CONFUSABLE_POOL = [
+  ["adapt", "v. 适应；改编"], ["adopt", "v. 采纳；收养"], ["adept", "adj. 熟练的；擅长的"],
+  ["affect", "v. 影响；打动"], ["effect", "n. 效果；影响"], ["afford", "v. 负担得起；提供"],
+  ["aboard", "adv. 在船上；在飞机上"], ["abroad", "adv. 在国外；到国外"], ["broad", "adj. 宽阔的；广泛的"],
+  ["accept", "v. 接受；认可"], ["except", "prep. 除……之外"], ["expect", "v. 期待；预料"],
+  ["access", "n. 通道；使用权"], ["assess", "v. 评估；评定"], ["excess", "n. 过量；过度"],
+  ["acquire", "v. 获得；学到"], ["require", "v. 需要；要求"], ["inquire", "v. 询问；调查"],
+  ["advice", "n. 建议；忠告"], ["advise", "v. 建议；劝告"], ["device", "n. 设备；装置"],
+  ["aloud", "adv. 大声地"], ["allow", "v. 允许；准许"], ["allege", "v. 声称；断定"],
+  ["alter", "v. 改变；修改"], ["alert", "adj. 警觉的；敏锐的"], ["altar", "n. 祭坛"],
+  ["ambiguous", "adj. 模棱两可的"], ["ambitious", "adj. 有抱负的"], ["anxious", "adj. 焦虑的；渴望的"],
+  ["complement", "v. 补充；使完善"], ["compliment", "v. 赞美；恭维"], ["compliant", "adj. 顺从的；合规的"],
+  ["compose", "v. 组成；创作"], ["expose", "v. 暴露；揭露"], ["impose", "v. 强加；征税"],
+  ["oppose", "v. 反对；反抗"], ["propose", "v. 提议；求婚"], ["suppose", "v. 假设；认为"],
+  ["confirm", "v. 确认；证实"], ["conform", "v. 遵守；符合"], ["confront", "v. 面对；对抗"],
+  ["considerable", "adj. 相当大的"], ["considerate", "adj. 体贴的；周到的"], ["consistent", "adj. 一致的"],
+  ["contain", "v. 包含；容纳"], ["retain", "v. 保留；保持"], ["attain", "v. 达到；获得"],
+  ["maintain", "v. 维持；坚持"], ["sustain", "v. 维持；承受"], ["obtain", "v. 获得；得到"],
+  ["credible", "adj. 可信的"], ["creditable", "adj. 值得称赞的"], ["credulous", "adj. 轻信的"],
+  ["deduce", "v. 推断；演绎"], ["reduce", "v. 减少；降低"], ["induce", "v. 诱导；引起"],
+  ["deficient", "adj. 缺乏的；不足的"], ["efficient", "adj. 高效的"], ["sufficient", "adj. 充足的"],
+  ["desert", "n. 沙漠；v. 抛弃"], ["dessert", "n. 甜点"], ["deserve", "v. 值得；应得"],
+  ["discrete", "adj. 离散的；独立的"], ["discreet", "adj. 谨慎的；慎重的"], ["distinct", "adj. 明显的；截然不同的"],
+  ["elicit", "v. 引出；套出"], ["illicit", "adj. 非法的；违禁的"], ["explicit", "adj. 明确的；清楚的"],
+  ["emigrate", "v. 移居国外"], ["immigrate", "v. 移入；移民"], ["migrate", "v. 迁移；迁徙"],
+  ["eminent", "adj. 杰出的；著名的"], ["imminent", "adj. 即将发生的"], ["prominent", "adj. 突出的；重要的"],
+  ["ensure", "v. 确保；保证"], ["insure", "v. 给……投保"], ["assure", "v. 向……保证"],
+  ["expand", "v. 扩大；膨胀"], ["expend", "v. 花费；消耗"], ["extend", "v. 延伸；扩展"],
+  ["furious", "adj. 狂怒的"], ["curious", "adj. 好奇的"], ["spurious", "adj. 虚假的；伪造的"],
+  ["genuine", "adj. 真正的；真诚的"], ["ingenious", "adj. 精巧的；有独创性的"], ["generous", "adj. 慷慨的"],
+  ["imply", "v. 暗示；意味"], ["infer", "v. 推断；推论"], ["apply", "v. 申请；应用"],
+  ["incident", "n. 事件；插曲"], ["accident", "n. 事故；意外"], ["precedent", "n. 先例；惯例"],
+  ["intense", "adj. 强烈的；紧张的"], ["intensive", "adj. 密集的；加强的"], ["extensive", "adj. 广泛的；大量的"],
+  ["literal", "adj. 字面上的"], ["literary", "adj. 文学的"], ["literate", "adj. 有文化的；识字的"],
+  ["neglect", "v. 忽视；疏忽"], ["reject", "v. 拒绝；驳回"], ["project", "v. 投射；规划"],
+  ["perceive", "v. 察觉；理解"], ["conceive", "v. 构想；怀孕"], ["deceive", "v. 欺骗；蒙蔽"],
+  ["prescribe", "v. 开处方；规定"], ["subscribe", "v. 订阅；赞成"], ["describe", "v. 描述；形容"],
+  ["principal", "adj. 主要的；n. 校长"], ["principle", "n. 原则；原理"], ["discipline", "n. 纪律；学科"],
+  ["respectful", "adj. 恭敬的"], ["respective", "adj. 各自的；分别的"], ["respectable", "adj. 体面的；值得尊敬的"],
+  ["stationary", "adj. 静止的；固定的"], ["stationery", "n. 文具"], ["temporary", "adj. 暂时的"],
+  ["vulnerable", "adj. 脆弱的；易受伤害的"], ["valuable", "adj. 有价值的"], ["variable", "adj. 可变的"]
 ];
 
 const KEY = "wordmate_v3";
@@ -438,7 +532,6 @@ function buildImageCandidates(w, variantOffset = 0) {
 
   const word = w.word.trim();
   const cn = cleanMeaningForQuery(w.meaning);
-  // Prioritize Chinese meaning + visual scene/illustration queries so images depict the meaning instead of English text cards
   const queries = cn
     ? [
         `${cn} 场景`,
@@ -628,15 +721,69 @@ function showFeedback(emoji) {
   setTimeout(() => el.classList.remove("show"), 420);
 }
 
-function buildQuizOptions(targetWord) {
-  const container = $("quizOptions");
-  if (!container || !targetWord) return;
+// ---------- Confusable / Similar Word Distractor Scoring ----------
+function extractPos(meaning) {
+  const m = String(meaning || "").match(/\b(adj|adv|n|v|vt|vi|prep|conj)\./i);
+  if (!m) return "";
+  const p = m[1].toLowerCase();
+  return p === "vt" || p === "vi" ? "v" : p;
+}
 
-  const others = data.words
-    .filter(w => w.id !== targetWord.id && w.meaning && w.meaning !== targetWord.meaning)
-    .map(w => w.meaning);
+function wordSimilarityScore(targetWord, targetPos, candWord, candMeaning) {
+  const a = targetWord.toLowerCase();
+  const b = candWord.toLowerCase();
+  if (a === b) return -1;
 
-  // Shuffle helper
+  let score = 0;
+  // 1. Same part of speech prevents guessing by grammar
+  const candPos = extractPos(candMeaning);
+  if (targetPos && candPos && targetPos === candPos) score += 4;
+
+  // 2. Shared prefix (e.g. resis- / resil-, with- / with-, justif- / qualif-)
+  let prefix = 0;
+  const minLen = Math.min(a.length, b.length);
+  while (prefix < minLen && a[prefix] === b[prefix]) prefix++;
+  score += prefix * 2.2;
+
+  // 3. Shared suffix (e.g. -tant, -ster, -cies, -cations, -ed)
+  let suffix = 0;
+  while (suffix < minLen && a[a.length - 1 - suffix] === b[b.length - 1 - suffix]) suffix++;
+  score += suffix * 1.8;
+
+  // 4. Character bigram Dice coefficient
+  const bigrams = s => {
+    const set = [];
+    for (let i = 0; i < s.length - 1; i++) set.push(s.slice(i, i + 2));
+    return set;
+  };
+  const bgA = bigrams(a);
+  const bgB = bigrams(b);
+  if (bgA.length && bgB.length) {
+    const mapB = new Map();
+    bgB.forEach(g => mapB.set(g, (mapB.get(g) || 0) + 1));
+    let overlap = 0;
+    bgA.forEach(g => {
+      const cnt = mapB.get(g) || 0;
+      if (cnt > 0) {
+        overlap++;
+        mapB.set(g, cnt - 1);
+      }
+    });
+    score += ((2 * overlap) / (bgA.length + bgB.length)) * 8;
+  }
+
+  // 5. Length closeness
+  score -= Math.abs(a.length - b.length) * 0.4;
+  return score;
+}
+
+function getConfusableDistractors(targetWordObj) {
+  const targetKey = targetWordObj.word.trim().toLowerCase();
+  const targetMeaning = targetWordObj.meaning.trim();
+  const targetPos = extractPos(targetMeaning);
+  const picked = [];
+  const usedMeanings = new Set([targetMeaning]);
+
   const shuffle = arr => {
     const a = arr.slice();
     for (let i = a.length - 1; i > 0; i--) {
@@ -646,16 +793,61 @@ function buildQuizOptions(targetWord) {
     return a;
   };
 
-  let distractors = shuffle([...new Set(others)]).slice(0, 3);
-  if (distractors.length < 3) {
-    const extraPool = shuffle(FALLBACK_MEANINGS.filter(m => m !== targetWord.meaning && !distractors.includes(m)));
-    distractors = distractors.concat(extraPool.slice(0, 3 - distractors.length));
+  // Priority 1: Curated confusable group containing this word
+  for (const group of CONFUSABLE_GROUPS) {
+    if (group.some(([w]) => w.toLowerCase() === targetKey)) {
+      const candidates = shuffle(group.filter(([w]) => w.toLowerCase() !== targetKey));
+      for (const [, m] of candidates) {
+        if (!usedMeanings.has(m)) {
+          usedMeanings.add(m);
+          picked.push(m);
+          if (picked.length === 3) return picked;
+        }
+      }
+    }
   }
 
-  const options = shuffle([
+  // Priority 2: Rank user library + built-in confusable pool by morphological & POS similarity
+  const pool = [];
+  data.words.forEach(w => {
+    if (w.id !== targetWordObj.id && w.word && w.meaning) {
+      pool.push([w.word, w.meaning]);
+    }
+  });
+  EXTRA_CONFUSABLE_POOL.forEach(([w, m]) => pool.push([w, m]));
+
+  const scored = pool
+    .map(([w, m]) => ({
+      word: w,
+      meaning: m,
+      score: wordSimilarityScore(targetKey, targetPos, w, m) + Math.random() * 0.6
+    }))
+    .filter(item => item.score >= 0 && !usedMeanings.has(item.meaning))
+    .sort((x, y) => y.score - x.score);
+
+  for (const item of scored) {
+    if (!usedMeanings.has(item.meaning)) {
+      usedMeanings.add(item.meaning);
+      picked.push(item.meaning);
+      if (picked.length === 3) break;
+    }
+  }
+  return picked;
+}
+
+function buildQuizOptions(targetWord) {
+  const container = $("quizOptions");
+  if (!container || !targetWord) return;
+
+  const distractors = getConfusableDistractors(targetWord);
+  const options = [
     { text: targetWord.meaning, isCorrect: true },
     ...distractors.map(text => ({ text, isCorrect: false }))
-  ]);
+  ];
+  for (let i = options.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [options[i], options[j]] = [options[j], options[i]];
+  }
 
   container.innerHTML = options
     .map(
@@ -727,7 +919,7 @@ function nextCard() {
   $("backExample").textContent = current.example || "";
   $("phoneticText").textContent = current.phonetic || "";
   $("queueLabel").textContent = "剩余 " + queue.length + " 个";
-  $("tapHint").textContent = isQuiz ? "请从下方选出正确的中文释义" : "轻点卡片查看释义 · 点喇叭听发音";
+  $("tapHint").textContent = isQuiz ? "请从易混释义中选出正确的一项" : "轻点卡片查看释义 · 点喇叭听发音";
 
   if (isQuiz) {
     buildQuizOptions(current);
