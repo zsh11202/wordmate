@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f5f5f7">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="WordMate">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>WordMate · 单词记忆</title>
+<style>
+:root{color-scheme:light;--bg:#f5f5f7;--card:#fff;--ink:#171719;--muted:#85858d;--line:#e8e8ed;--blue:#087cff;--green:#20a464;--red:#e05252;--shadow:0 8px 30px #20202a0a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",sans-serif;padding:env(safe-area-inset-top) 0 calc(82px + env(safe-area-inset-bottom));}
+header{padding:22px 22px 14px;display:flex;justify-content:space-between;align-items:center}h1{font-size:25px;letter-spacing:-.7px;margin:0;font-weight:750}.sub{color:var(--muted);font-size:13px;margin-top:5px}.pill{background:#e8f2ff;color:var(--blue);padding:7px 11px;border-radius:20px;font-size:12px;font-weight:650}
+main{max-width:620px;margin:auto;padding:0 16px}.panel{background:var(--card);border:1px solid #ededf1;border-radius:22px;padding:18px;margin:10px 0;box-shadow:var(--shadow)}
+.section-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}.section-head h2{font-size:16px;margin:0}.muted{color:var(--muted);font-size:12px}
+.progress{height:7px;background:#eeeef2;border-radius:9px;overflow:hidden;margin:12px 0 8px}.bar{height:100%;background:var(--blue);width:0;transition:width .25s}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}.stat{background:#f7f7f9;border-radius:15px;padding:13px 10px}.stat b{font-size:22px;display:block}.stat span{font-size:11px;color:var(--muted)}
+.word-card{min-height:250px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:25px 15px;cursor:pointer;user-select:none}.word{font-size:35px;font-weight:750;letter-spacing:-1px;overflow-wrap:anywhere}.hint{color:var(--muted);font-size:13px;margin-top:14px}.meaning{font-size:20px;font-weight:650;margin-top:16px}.example{font-size:13px;color:var(--muted);line-height:1.5;margin-top:10px}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}button{border:0;border-radius:14px;padding:14px 12px;font-size:14px;font-weight:650;cursor:pointer;background:#f0f0f4;color:var(--ink)}button:active{transform:scale(.985)}.primary{background:var(--blue);color:white}.know{background:#e8f7ef;color:#16834e}.miss{background:#fff0f0;color:#c43c3c}.wide{width:100%;margin-top:10px}
+nav{position:fixed;bottom:0;left:0;right:0;padding:9px 10px calc(9px + env(safe-area-inset-bottom));background:#ffffffeb;backdrop-filter:blur(18px);border-top:1px solid var(--line);display:flex;justify-content:space-around;z-index:5}
+nav button{background:none;color:#777;padding:7px 12px;font-size:11px;display:flex;flex-direction:column;gap:4px;align-items:center}nav button.active{color:var(--blue)}nav .ico{font-size:19px}
+input,textarea,select{width:100%;border:1px solid var(--line);border-radius:13px;padding:13px;font:inherit;background:white;margin:6px 0 12px;outline:none}label{font-size:12px;color:var(--muted)}textarea{min-height:100px;resize:vertical}.list-row{display:flex;justify-content:space-between;gap:10px;padding:13px 0;border-bottom:1px solid var(--line)}.list-row:last-child{border:0}.list-row b{font-size:15px}.tag{font-size:11px;color:var(--muted)}.empty{text-align:center;padding:35px 10px;color:var(--muted);font-size:13px}
+.hidden{display:none!important}.toast{position:fixed;top:calc(env(safe-area-inset-top) + 12px);left:50%;transform:translateX(-50%);background:#222;color:white;padding:10px 16px;border-radius:20px;font-size:12px;z-index:10}
+@media(min-width:600px){header{padding-top:35px}main{padding:0 22px}}
+</style>
+</head>
+<body>
+<header><div><h1>WordMate</h1><div class="sub">每天一点，慢慢记住</div></div><div class="pill" id="datePill">今日学习</div></header>
+<main>
+<section id="home">
+ <div class="panel">
+  <div class="section-head"><h2>今日学习</h2><span class="muted" id="dailyLabel">目标 10 词</span></div>
+  <div class="stats"><div class="stat"><b id="todayDone">0</b><span>今日已学</span></div><div class="stat"><b id="dueCount">0</b><span>待复习</span></div><div class="stat"><b id="totalCount">9</b><span>词库总量</span></div></div>
+  <div class="progress"><div class="bar" id="progressBar"></div></div><div class="muted" id="progressText">今天刚刚开始</div>
+ </div>
+ <div class="panel">
+  <div class="section-head"><h2>开始学习</h2><span class="muted" id="queueLabel">准备好了</span></div>
+  <div class="word-card" id="wordCard" role="button" tabindex="0" aria-label="点击翻面">
+   <div class="muted" id="cardMode">今日单词</div><div class="word" id="frontWord">resistant</div><div class="hint" id="tapHint">轻点卡片查看释义</div>
+   <div class="meaning hidden" id="backMeaning">抵制的；有抵抗力的</div><div class="example hidden" id="backExample"></div>
+  </div>
+  <div class="actions"><button class="miss" id="againBtn">× 还不熟</button><button class="know" id="knowBtn">✓ 已掌握</button></div>
+  <button class="wide primary" id="revealBtn">显示中文释义</button>
+ </div>
+ <div class="panel"><div class="section-head"><h2>学习建议</h2><span class="muted">间隔复习</span></div><div class="muted" style="line-height:1.7">先回忆，再翻面核对。答错的单词会更早出现；标记掌握的单词会在之后安排复习。学习记录保存在这台设备的浏览器中。</div></div>
+</section>
+<section id="library" class="hidden">
+ <div class="panel"><div class="section-head"><h2>我的词库</h2><span class="muted" id="libCount"></span></div><div id="wordList"></div></div>
+ <div class="panel"><h2 style="font-size:16px;margin:0 0 14px">添加单词</h2>
+ <label>英文单词</label><input id="newWord" placeholder="例如：resilient">
+ <label>中文释义</label><input id="newMeaning" placeholder="例如：有韧性的；能复原的">
+ <label>例句（选填）</label><input id="newExample" placeholder="例句或短语">
+ <button class="primary wide" id="addBtn">添加到词库</button>
+ <div class="muted" style="margin-top:10px">也可以批量导入，每行一个：英文,中文释义,例句</div>
+ <textarea id="bulkText" placeholder="resilient,有韧性的,be resilient to change"></textarea><button class="wide" id="importBtn">批量导入</button>
+ </div>
+ <div class="panel"><h2 style="font-size:16px;margin:0 0 8px">数据管理</h2><button class="wide" id="exportBtn">导出词库备份（JSON）</button><button class="wide" id="resetBtn">恢复初始示例词库</button></div>
+</section>
+<section id="stats" class="hidden">
+ <div class="panel"><h2 style="font-size:16px;margin:0 0 15px">学习统计</h2><div class="stats"><div class="stat"><b id="sTotal">9</b><span>累计词汇</span></div><div class="stat"><b id="sKnown">0</b><span>已掌握</span></div><div class="stat"><b id="sStreak">1</b><span>连续学习天数</span></div></div></div>
+ <div class="panel"><div class="section-head"><h2>掌握情况</h2><span class="muted">按单词统计</span></div><div id="masteryList"></div></div>
+</section>
+</main>
+<nav><button class="active" data-tab="home"><span class="ico">⌂</span>学习</button><button data-tab="library"><span class="ico">▤</span>词库</button><button data-tab="stats"><span class="ico">▥</span>统计</button></nav>
+<div class="toast hidden" id="toast"></div>
+<script src="app.js"></script>
+</body></html>
