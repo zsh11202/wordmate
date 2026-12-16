@@ -921,7 +921,7 @@ function handleQuizPick(btn) {
   }
   $("tapHint").classList.add("hidden");
 
-  rate(isCorrect, 680);
+  rate(isCorrect, 960);
 }
 
 function nextCard(animateDraw = false) {
@@ -1010,7 +1010,7 @@ function reveal() {
   toggleReveal();
 }
 
-function rate(known, delayMs = 340) {
+function rate(known, delayMs = 480) {
   if (!current || isTransitioning) return;
   isTransitioning = true;
 
@@ -1049,7 +1049,7 @@ function rate(known, delayMs = 340) {
   save();
   toast(known ? "已记录为掌握" : "已延后，本轮稍后再次复习");
 
-  const startExit = Math.max(0, delayMs - 320);
+  const startExit = Math.max(0, delayMs - 470);
   setTimeout(() => {
     const card = $("wordCard");
     const stage = $("cardStage");
@@ -1112,7 +1112,7 @@ function rate(known, delayMs = 340) {
     if (moved && Math.abs(dx) > 85) {
       card.dataset.justSwiped = "1";
       setTimeout(() => { delete card.dataset.justSwiped; }, 80);
-      rate(dx > 0, 320);
+      rate(dx > 0, 460);
       return;
     }
     if (moved) {
