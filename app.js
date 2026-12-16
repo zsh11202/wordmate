@@ -10,7 +10,6 @@ const initial = [
   ["nuanced", "adj. 微妙的；细致入微的", "She gave a nuanced analysis of the problem.", ""]
 ];
 
-// Curated confusable word groups + rich built-in pool for morphological/semantic distractor matching
 const CONFUSABLE_GROUPS = [
   [
     ["resistant", "adj. 抵制的；有抵抗力的"],
@@ -29,7 +28,7 @@ const CONFUSABLE_GROUPS = [
     ["withstand", "v. 经受住；承受"],
     ["withdraw", "v. 撤回；退出"],
     ["withhold", "v. 扣留；隐瞒"],
-    ["standby", "v. 备用；待命"]
+    ["standby", "n. 备用；待命"]
   ],
   [
     ["ego", "n. 自我；自尊心"],
@@ -198,7 +197,7 @@ function applyTheme(theme) {
   document.documentElement.dataset.theme = theme;
   const dark = theme === "dark";
   const meta = $("themeColorMeta");
-  if (meta) meta.setAttribute("content", dark ? "#101114" : "#f5f5f7");
+  if (meta) meta.setAttribute("content", dark ? "#0d0f14" : "#eef1f7");
   const toggle = $("darkModeToggle");
   if (toggle) {
     toggle.classList.toggle("on", dark);
@@ -264,7 +263,7 @@ function setStudyMode(mode) {
   settings.studyMode = mode === "quiz" ? "quiz" : "flashcard";
   saveSettings();
   syncModeUI();
-  nextCard();
+  nextCard(true);
 }
 
 function initSettings() {
@@ -338,7 +337,7 @@ function initSettings() {
   });
 }
 
-// ---------- Sound Effects ----------
+// ---------- Rich Web Audio Sound Effects (100% offline, zero external files) ----------
 let audioCtx = null;
 function getCtx() {
   if (!audioCtx) {
@@ -347,20 +346,52 @@ function getCtx() {
   return audioCtx;
 }
 
-function playTone(freq, duration, type = "sine", gain = 0.12, delay = 0) {
+function playTone(freq, duration, type = "sine", gain = 0.12, delay = 0, slideTo = null) {
   const ctx = getCtx();
   if (!ctx || !settings.sfx) return;
   const t0 = ctx.currentTime + delay;
   const osc = ctx.createOscillator();
   const g = ctx.createGain();
   osc.type = type;
-  osc.frequency.value = freq;
-  g.gain.setValueAtTime(gain, t0);
-  g.gain.exponentialRampToValueAtTime(0.001, t0 + duration);
+  osc.frequency.setValueAtTime(freq, t0);
+  if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t0 + duration);
+  g.gain.setValueAtTime(0.001, t0);
+  g.gain.linearRampToValueAtTime(gain, t0 + 0.012);
+  g.gain.exponentialRampToValueAtTime(0.0008, t0 + duration);
   osc.connect(g);
   g.connect(ctx.destination);
   osc.start(t0);
-  osc.stop(t0 + duration + 0.02);
+  osc.stop(t0 + duration + 0.03);
+}
+
+function playNoiseSweep(duration = 0.12, startFreq = 1800, endFreq = 500, gain = 0.045, delay = 0) {
+  const ctx = getCtx();
+  if (!ctx || !settings.sfx) return;
+  const bufferSize = Math.max(1, Math.floor(ctx.sampleRate * duration));
+  const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+  const dataArr = buffer.getChannelData(0);
+  for (let i = 0; i < bufferSize; i++) dataArr[i] = Math.random() * 2 - 1;
+
+  const src = ctx.createBufferSource();
+  src.buffer = buffer;
+
+  const filter = ctx.createBiquadFilter();
+  filter.type = "bandpass";
+  const t0 = ctx.currentTime + delay;
+  filter.frequency.setValueAtTime(startFreq, t0);
+  filter.frequency.exponentialRampToValueAtTime(endFreq, t0 + duration);
+  filter.Q.value = 1.4;
+
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.001, t0);
+  g.gain.linearRampToValueAtTime(gain, t0 + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.001, t0 + duration);
+
+  src.connect(filter);
+  filter.connect(g);
+  g.connect(ctx.destination);
+  src.start(t0);
+  src.stop(t0 + duration + 0.02);
 }
 
 function playSfx(name) {
@@ -369,21 +400,27 @@ function playSfx(name) {
   if (!ctx) return;
   if (ctx.state === "suspended") ctx.resume().catch(() => {});
   if (name === "correct") {
-    playTone(523.25, 0.12, "sine", 0.14);
-    playTone(659.25, 0.14, "sine", 0.12, 0.1);
-    playTone(783.99, 0.22, "sine", 0.1, 0.2);
+    playTone(523.25, 0.13, "sine", 0.12, 0);
+    playTone(659.25, 0.15, "sine", 0.11, 0.08);
+    playTone(783.99, 0.18, "sine", 0.10, 0.16);
+    playTone(987.77, 0.28, "triangle", 0.07, 0.24);
   } else if (name === "wrong") {
-    playTone(220, 0.18, "triangle", 0.1);
-    playTone(185, 0.22, "triangle", 0.08, 0.12);
-  } else if (name === "reveal") {
-    playTone(440, 0.08, "sine", 0.06);
+    playTone(210, 0.14, "triangle", 0.09, 0, 175);
+    playTone(165, 0.20, "triangle", 0.08, 0.11, 140);
+  } else if (name === "flip") {
+    playNoiseSweep(0.11, 2200, 650, 0.05);
+    playTone(460, 0.09, "sine", 0.05, 0.03, 540);
+  } else if (name === "draw") {
+    playNoiseSweep(0.14, 900, 2400, 0.045);
+    playTone(580, 0.07, "sine", 0.035, 0.02);
   } else if (name === "click") {
-    playTone(660, 0.04, "sine", 0.05);
+    playTone(740, 0.035, "sine", 0.045, 0, 620);
   } else if (name === "done") {
-    playTone(523, 0.1, "sine", 0.1);
-    playTone(659, 0.12, "sine", 0.1, 0.1);
-    playTone(784, 0.14, "sine", 0.1, 0.2);
-    playTone(1046, 0.28, "sine", 0.12, 0.32);
+    playTone(523.25, 0.12, "sine", 0.10, 0);
+    playTone(659.25, 0.12, "sine", 0.10, 0.09);
+    playTone(783.99, 0.14, "sine", 0.10, 0.18);
+    playTone(1046.5, 0.34, "sine", 0.12, 0.28);
+    playTone(1318.5, 0.36, "triangle", 0.06, 0.32);
   }
 }
 
@@ -721,6 +758,15 @@ function showFeedback(emoji) {
   setTimeout(() => el.classList.remove("show"), 420);
 }
 
+// ---------- Card Animation Helpers ----------
+function triggerCardAnim(cls) {
+  const card = $("wordCard");
+  if (!card) return;
+  card.classList.remove("flipping", "page-exit-right", "page-exit-left", "page-enter");
+  void card.offsetWidth;
+  card.classList.add(cls);
+}
+
 // ---------- Confusable / Similar Word Distractor Scoring ----------
 function extractPos(meaning) {
   const m = String(meaning || "").match(/\b(adj|adv|n|v|vt|vi|prep|conj)\./i);
@@ -735,22 +781,18 @@ function wordSimilarityScore(targetWord, targetPos, candWord, candMeaning) {
   if (a === b) return -1;
 
   let score = 0;
-  // 1. Same part of speech prevents guessing by grammar
   const candPos = extractPos(candMeaning);
   if (targetPos && candPos && targetPos === candPos) score += 4;
 
-  // 2. Shared prefix (e.g. resis- / resil-, with- / with-, justif- / qualif-)
   let prefix = 0;
   const minLen = Math.min(a.length, b.length);
   while (prefix < minLen && a[prefix] === b[prefix]) prefix++;
   score += prefix * 2.2;
 
-  // 3. Shared suffix (e.g. -tant, -ster, -cies, -cations, -ed)
   let suffix = 0;
   while (suffix < minLen && a[a.length - 1 - suffix] === b[b.length - 1 - suffix]) suffix++;
   score += suffix * 1.8;
 
-  // 4. Character bigram Dice coefficient
   const bigrams = s => {
     const set = [];
     for (let i = 0; i < s.length - 1; i++) set.push(s.slice(i, i + 2));
@@ -772,7 +814,6 @@ function wordSimilarityScore(targetWord, targetPos, candWord, candMeaning) {
     score += ((2 * overlap) / (bgA.length + bgB.length)) * 8;
   }
 
-  // 5. Length closeness
   score -= Math.abs(a.length - b.length) * 0.4;
   return score;
 }
@@ -793,7 +834,6 @@ function getConfusableDistractors(targetWordObj) {
     return a;
   };
 
-  // Priority 1: Curated confusable group containing this word
   for (const group of CONFUSABLE_GROUPS) {
     if (group.some(([w]) => w.toLowerCase() === targetKey)) {
       const candidates = shuffle(group.filter(([w]) => w.toLowerCase() !== targetKey));
@@ -807,7 +847,6 @@ function getConfusableDistractors(targetWordObj) {
     }
   }
 
-  // Priority 2: Rank user library + built-in confusable pool by morphological & POS similarity
   const pool = [];
   data.words.forEach(w => {
     if (w.id !== targetWordObj.id && w.word && w.meaning) {
@@ -851,7 +890,7 @@ function buildQuizOptions(targetWord) {
 
   container.innerHTML = options
     .map(
-      (opt, idx) => `<button type="button" class="quiz-opt" data-correct="${opt.isCorrect}" data-idx="${idx}">
+      (opt, idx) => `<button type="button" class="quiz-opt reveal-anim" style="animation-delay:${idx * 40}ms" data-correct="${opt.isCorrect}" data-idx="${idx}">
         <span class="opt-key">${idx + 1}</span>
         <span>${esc(opt.text)}</span>
       </button>`
@@ -872,13 +911,14 @@ function handleQuizPick(btn) {
 
   if (current.example) {
     $("backExample").classList.remove("hidden");
+    $("backExample").classList.add("reveal-anim");
   }
   $("tapHint").classList.add("hidden");
 
-  rate(isCorrect, 750);
+  rate(isCorrect, 720);
 }
 
-function nextCard() {
+function nextCard(animateDraw = false) {
   stopAudio();
   queue = dailyQueue();
   current = queue[0] || null;
@@ -886,6 +926,8 @@ function nextCard() {
   quizAnswered = false;
   $("backMeaning").classList.add("hidden");
   $("backExample").classList.add("hidden");
+  $("backMeaning").classList.remove("reveal-anim");
+  $("backExample").classList.remove("reveal-anim");
   $("tapHint").classList.remove("hidden");
   $("revealBtn").classList.remove("hidden");
   $("againBtn").disabled = !current;
@@ -898,6 +940,11 @@ function nextCard() {
 
   const planEl = $("planBox");
   if (planEl) planEl.textContent = planSummary(queue);
+
+  if (animateDraw) {
+    triggerCardAnim("page-enter");
+    playSfx("draw");
+  }
 
   if (!current) {
     $("frontWord").textContent = "今日任务完成";
@@ -919,7 +966,7 @@ function nextCard() {
   $("backExample").textContent = current.example || "";
   $("phoneticText").textContent = current.phonetic || "";
   $("queueLabel").textContent = "剩余 " + queue.length + " 个";
-  $("tapHint").textContent = isQuiz ? "请从易混释义中选出正确的一项" : "轻点卡片查看释义 · 点喇叭听发音";
+  $("tapHint").textContent = isQuiz ? "请从易混释义中选出正确的一项" : "轻点卡片翻面查看释义 · 点喇叭听发音";
 
   if (isQuiz) {
     buildQuizOptions(current);
@@ -938,13 +985,23 @@ function nextCard() {
 }
 
 function toggleReveal() {
-  if (!current || settings.studyMode === "quiz") return;
-  revealed = !revealed;
-  $("backMeaning").classList.toggle("hidden", !revealed);
-  $("backExample").classList.toggle("hidden", !(revealed && current.example));
-  $("tapHint").classList.toggle("hidden", revealed);
-  $("revealBtn").classList.toggle("hidden", revealed);
-  if (revealed) playSfx("reveal");
+  if (!current || settings.studyMode === "quiz" || isTransitioning) return;
+  const nextState = !revealed;
+  revealed = nextState;
+  triggerCardAnim("flipping");
+  playSfx("flip");
+
+  setTimeout(() => {
+    if (!current) return;
+    $("backMeaning").classList.toggle("hidden", !revealed);
+    $("backExample").classList.toggle("hidden", !(revealed && current.example));
+    if (revealed) {
+      $("backMeaning").classList.add("reveal-anim");
+      if (current.example) $("backExample").classList.add("reveal-anim");
+    }
+    $("tapHint").classList.toggle("hidden", revealed);
+    $("revealBtn").classList.toggle("hidden", revealed);
+  }, 150);
 }
 
 function reveal() {
@@ -955,7 +1012,13 @@ function reveal() {
 function rate(known, delayMs = 380) {
   if (!current || isTransitioning) return;
   isTransitioning = true;
-  if (settings.studyMode !== "quiz" && !revealed) reveal();
+  if (settings.studyMode !== "quiz" && !revealed) {
+    revealed = true;
+    $("backMeaning").classList.remove("hidden");
+    if (current.example) $("backExample").classList.remove("hidden");
+    $("tapHint").classList.add("hidden");
+    $("revealBtn").classList.add("hidden");
+  }
   const w = current;
   const d = today();
   if (!w.firstSeen) w.firstSeen = d;
@@ -992,13 +1055,19 @@ function rate(known, delayMs = 380) {
 
   save();
   toast(known ? "已记录为掌握" : "已延后，本轮稍后再次复习");
+
+  const exitDelay = Math.max(160, delayMs - 240);
+  setTimeout(() => {
+    triggerCardAnim(known ? "page-exit-right" : "page-exit-left");
+  }, exitDelay);
+
   setTimeout(() => {
     isTransitioning = false;
-    refresh();
-  }, delayMs);
+    refresh(true);
+  }, delayMs + 40);
 }
 
-function refresh() {
+function refresh(animateDraw = false) {
   if (data.daily.date !== today()) {
     data.daily = { date: today(), done: [] };
     sessionMissedOrder = [];
@@ -1027,7 +1096,7 @@ function refresh() {
 
   renderList();
   renderStats();
-  nextCard();
+  nextCard(animateDraw);
 }
 
 function esc(s) {
@@ -1155,6 +1224,7 @@ $("refreshImgBtn").onclick = e => {
   current.image = "";
   save();
   loadWordImage(current, nextVar);
+  playSfx("click");
   toast("正在切换词义配图…");
 };
 
@@ -1347,7 +1417,6 @@ document.querySelectorAll("nav button").forEach(b => {
   };
 });
 
-// Keyboard shortcuts for desktop
 document.addEventListener("keydown", e => {
   if (!$("editModal").classList.contains("hidden")) {
     if (e.key === "Escape") $("editModal").classList.add("hidden");
@@ -1376,7 +1445,6 @@ document.addEventListener("keydown", e => {
   }
 });
 
-// Unlock audio on first user gesture (iOS/Safari)
 function unlockAudio() {
   const ctx = getCtx();
   if (ctx && ctx.state === "suspended") ctx.resume().catch(() => {});
