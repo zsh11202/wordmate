@@ -197,7 +197,7 @@ function applyTheme(theme) {
   document.documentElement.dataset.theme = theme;
   const dark = theme === "dark";
   const meta = $("themeColorMeta");
-  if (meta) meta.setAttribute("content", dark ? "#0d0f14" : "#eef1f7");
+  if (meta) meta.setAttribute("content", dark ? "#0c0e13" : "#eef1f7");
   const toggle = $("darkModeToggle");
   if (toggle) {
     toggle.classList.toggle("on", dark);
@@ -245,6 +245,8 @@ function saveSettings() {
 
 function syncModeUI() {
   const mode = settings.studyMode === "quiz" ? "quiz" : "flashcard";
+  const seg = $("modeSeg");
+  if (seg) seg.dataset.active = mode;
   document.querySelectorAll("#modeSeg button").forEach(b => {
     b.classList.toggle("active", b.dataset.mode === mode);
   });
@@ -255,7 +257,7 @@ function syncModeUI() {
     tip.textContent =
       mode === "quiz"
         ? "快捷键：1-4 选择释义 · R 朗读"
-        : "快捷键：空格 翻面 · ←/1 还不熟 · →/2 已掌握 · R 朗读";
+        : "快捷键：空格 翻面 · 左右滑动或 ←/→ 标记 · R 朗读";
   }
 }
 
@@ -400,21 +402,21 @@ function playSfx(name) {
   if (!ctx) return;
   if (ctx.state === "suspended") ctx.resume().catch(() => {});
   if (name === "correct") {
-    playTone(523.25, 0.13, "sine", 0.12, 0);
-    playTone(659.25, 0.15, "sine", 0.11, 0.08);
-    playTone(783.99, 0.18, "sine", 0.10, 0.16);
-    playTone(987.77, 0.28, "triangle", 0.07, 0.24);
+    playTone(523.25, 0.13, "sine", 0.11, 0);
+    playTone(659.25, 0.15, "sine", 0.10, 0.07);
+    playTone(783.99, 0.18, "sine", 0.09, 0.14);
+    playTone(987.77, 0.26, "triangle", 0.06, 0.21);
   } else if (name === "wrong") {
-    playTone(210, 0.14, "triangle", 0.09, 0, 175);
-    playTone(165, 0.20, "triangle", 0.08, 0.11, 140);
+    playTone(210, 0.14, "triangle", 0.08, 0, 175);
+    playTone(165, 0.19, "triangle", 0.07, 0.10, 140);
   } else if (name === "flip") {
-    playNoiseSweep(0.11, 2200, 650, 0.05);
-    playTone(460, 0.09, "sine", 0.05, 0.03, 540);
+    playNoiseSweep(0.09, 2100, 700, 0.042);
+    playTone(480, 0.08, "sine", 0.04, 0.02, 560);
   } else if (name === "draw") {
-    playNoiseSweep(0.14, 900, 2400, 0.045);
-    playTone(580, 0.07, "sine", 0.035, 0.02);
+    playNoiseSweep(0.12, 950, 2300, 0.04);
+    playTone(600, 0.06, "sine", 0.03, 0.02);
   } else if (name === "click") {
-    playTone(740, 0.035, "sine", 0.045, 0, 620);
+    playTone(760, 0.032, "sine", 0.04, 0, 620);
   } else if (name === "done") {
     playTone(523.25, 0.12, "sine", 0.10, 0);
     playTone(659.25, 0.12, "sine", 0.10, 0.09);
@@ -750,19 +752,23 @@ let quizAnswered = false;
 let libFilter = "all";
 let libSearchQuery = "";
 
-function showFeedback(emoji) {
-  const el = $("cardFeedback");
-  if (!el) return;
-  el.textContent = emoji;
-  el.classList.add("show");
-  setTimeout(() => el.classList.remove("show"), 420);
+// ---------- iOS Card Animation Helpers ----------
+function resetCardTransform() {
+  const card = $("wordCard");
+  if (!card) return;
+  card.classList.remove("dragging", "swipe-out-right", "swipe-out-left", "ios-tilt", "deck-pop");
+  card.style.transform = "";
+  card.style.opacity = "";
+  $("stampKnow").style.opacity = "0";
+  $("stampMiss").style.opacity = "0";
+  const stage = $("cardStage");
+  if (stage) stage.classList.remove("advancing");
 }
 
-// ---------- Card Animation Helpers ----------
 function triggerCardAnim(cls) {
   const card = $("wordCard");
   if (!card) return;
-  card.classList.remove("flipping", "page-exit-right", "page-exit-left", "page-enter");
+  card.classList.remove("ios-tilt", "deck-pop");
   void card.offsetWidth;
   card.classList.add(cls);
 }
@@ -890,7 +896,7 @@ function buildQuizOptions(targetWord) {
 
   container.innerHTML = options
     .map(
-      (opt, idx) => `<button type="button" class="quiz-opt reveal-anim" style="animation-delay:${idx * 40}ms" data-correct="${opt.isCorrect}" data-idx="${idx}">
+      (opt, idx) => `<button type="button" class="quiz-opt" style="animation-delay:${idx * 45}ms" data-correct="${opt.isCorrect}" data-idx="${idx}">
         <span class="opt-key">${idx + 1}</span>
         <span>${esc(opt.text)}</span>
       </button>`
@@ -911,28 +917,31 @@ function handleQuizPick(btn) {
 
   if (current.example) {
     $("backExample").classList.remove("hidden");
-    $("backExample").classList.add("reveal-anim");
+    $("meaningCollapse").classList.add("open");
   }
   $("tapHint").classList.add("hidden");
 
-  rate(isCorrect, 720);
+  rate(isCorrect, 680);
 }
 
 function nextCard(animateDraw = false) {
   stopAudio();
+  resetCardTransform();
   queue = dailyQueue();
   current = queue[0] || null;
   revealed = false;
   quizAnswered = false;
-  $("backMeaning").classList.add("hidden");
+
+  $("meaningCollapse").classList.remove("open");
   $("backExample").classList.add("hidden");
-  $("backMeaning").classList.remove("reveal-anim");
-  $("backExample").classList.remove("reveal-anim");
   $("tapHint").classList.remove("hidden");
   $("revealBtn").classList.remove("hidden");
   $("againBtn").disabled = !current;
   $("knowBtn").disabled = !current;
   $("playAudioBtn").disabled = !current;
+
+  const stage = $("cardStage");
+  if (stage) stage.classList.toggle("empty-deck", queue.length <= 1);
 
   const isQuiz = settings.studyMode === "quiz";
   $("flashcardControls").classList.toggle("hidden", isQuiz || !current);
@@ -942,7 +951,7 @@ function nextCard(animateDraw = false) {
   if (planEl) planEl.textContent = planSummary(queue);
 
   if (animateDraw) {
-    triggerCardAnim("page-enter");
+    triggerCardAnim("deck-pop");
     playSfx("draw");
   }
 
@@ -966,7 +975,7 @@ function nextCard(animateDraw = false) {
   $("backExample").textContent = current.example || "";
   $("phoneticText").textContent = current.phonetic || "";
   $("queueLabel").textContent = "剩余 " + queue.length + " 个";
-  $("tapHint").textContent = isQuiz ? "请从易混释义中选出正确的一项" : "轻点卡片翻面查看释义 · 点喇叭听发音";
+  $("tapHint").textContent = isQuiz ? "请从易混释义中选出正确的一项" : "轻点卡片查看释义 · 左右滑动标记";
 
   if (isQuiz) {
     buildQuizOptions(current);
@@ -986,22 +995,14 @@ function nextCard(animateDraw = false) {
 
 function toggleReveal() {
   if (!current || settings.studyMode === "quiz" || isTransitioning) return;
-  const nextState = !revealed;
-  revealed = nextState;
-  triggerCardAnim("flipping");
+  revealed = !revealed;
+  triggerCardAnim("ios-tilt");
   playSfx("flip");
 
-  setTimeout(() => {
-    if (!current) return;
-    $("backMeaning").classList.toggle("hidden", !revealed);
-    $("backExample").classList.toggle("hidden", !(revealed && current.example));
-    if (revealed) {
-      $("backMeaning").classList.add("reveal-anim");
-      if (current.example) $("backExample").classList.add("reveal-anim");
-    }
-    $("tapHint").classList.toggle("hidden", revealed);
-    $("revealBtn").classList.toggle("hidden", revealed);
-  }, 150);
+  $("meaningCollapse").classList.toggle("open", revealed);
+  $("backExample").classList.toggle("hidden", !(revealed && current.example));
+  $("tapHint").classList.toggle("hidden", revealed);
+  $("revealBtn").classList.toggle("hidden", revealed);
 }
 
 function reveal() {
@@ -1009,16 +1010,10 @@ function reveal() {
   toggleReveal();
 }
 
-function rate(known, delayMs = 380) {
+function rate(known, delayMs = 340) {
   if (!current || isTransitioning) return;
   isTransitioning = true;
-  if (settings.studyMode !== "quiz" && !revealed) {
-    revealed = true;
-    $("backMeaning").classList.remove("hidden");
-    if (current.example) $("backExample").classList.remove("hidden");
-    $("tapHint").classList.add("hidden");
-    $("revealBtn").classList.add("hidden");
-  }
+
   const w = current;
   const d = today();
   if (!w.firstSeen) w.firstSeen = d;
@@ -1033,14 +1028,12 @@ function rate(known, delayMs = 380) {
     sessionMissedOrder = sessionMissedOrder.filter(id => id !== w.id);
     if (!data.daily.done.includes(w.id)) data.daily.done.push(w.id);
     playSfx("correct");
-    showFeedback("✓");
   } else {
     w.level = 0;
     w.due = Date.now() + 2 * 60 * 1000;
     sessionMissedOrder = sessionMissedOrder.filter(id => id !== w.id);
     sessionMissedOrder.push(w.id);
     playSfx("wrong");
-    showFeedback("×");
   }
 
   if (data.lastDay !== d) {
@@ -1056,16 +1049,82 @@ function rate(known, delayMs = 380) {
   save();
   toast(known ? "已记录为掌握" : "已延后，本轮稍后再次复习");
 
-  const exitDelay = Math.max(160, delayMs - 240);
+  const startExit = Math.max(0, delayMs - 320);
   setTimeout(() => {
-    triggerCardAnim(known ? "page-exit-right" : "page-exit-left");
-  }, exitDelay);
+    const card = $("wordCard");
+    const stage = $("cardStage");
+    if (card) card.classList.add(known ? "swipe-out-right" : "swipe-out-left");
+    if (stage) stage.classList.add("advancing");
+  }, startExit);
 
   setTimeout(() => {
     isTransitioning = false;
     refresh(true);
-  }, delayMs + 40);
+  }, delayMs);
 }
+
+// ---------- iOS Interactive Swipe Gesture on #wordCard ----------
+(function wireSwipeGesture() {
+  const card = $("wordCard");
+  if (!card) return;
+  let startX = 0, startY = 0, dx = 0, dragging = false, pointerId = null, moved = false;
+
+  card.addEventListener("pointerdown", e => {
+    if (!current || isTransitioning || settings.studyMode === "quiz") return;
+    if (e.target.closest("#playAudioBtn") || e.target.closest("#imgTools")) return;
+    pointerId = e.pointerId;
+    startX = e.clientX;
+    startY = e.clientY;
+    dx = 0;
+    dragging = true;
+    moved = false;
+    card.setPointerCapture(pointerId);
+  });
+
+  card.addEventListener("pointermove", e => {
+    if (!dragging || e.pointerId !== pointerId) return;
+    const curDx = e.clientX - startX;
+    const curDy = e.clientY - startY;
+    if (!moved && Math.abs(curDy) > Math.abs(curDx) && Math.abs(curDy) > 10) {
+      // Vertical scroll intent
+      dragging = false;
+      return;
+    }
+    if (Math.abs(curDx) > 8) {
+      moved = true;
+      card.classList.add("dragging");
+      dx = curDx;
+      const rot = Math.max(-14, Math.min(14, dx * 0.045));
+      const lift = Math.min(1, Math.abs(dx) / 110);
+      card.style.transform = `translate3d(${dx}px, ${-lift * 6}px, 0) rotate(${rot}deg)`;
+      $("stampKnow").style.opacity = dx > 16 ? String(Math.min(1, (dx - 16) / 70)) : "0";
+      $("stampMiss").style.opacity = dx < -16 ? String(Math.min(1, (-dx - 16) / 70)) : "0";
+    }
+  });
+
+  function endDrag(e) {
+    if (!dragging || (e.pointerId !== undefined && e.pointerId !== pointerId)) return;
+    dragging = false;
+    card.classList.remove("dragging");
+    $("stampKnow").style.opacity = "0";
+    $("stampMiss").style.opacity = "0";
+
+    if (moved && Math.abs(dx) > 85) {
+      card.dataset.justSwiped = "1";
+      setTimeout(() => { delete card.dataset.justSwiped; }, 80);
+      rate(dx > 0, 320);
+      return;
+    }
+    if (moved) {
+      card.dataset.justSwiped = "1";
+      setTimeout(() => { delete card.dataset.justSwiped; }, 80);
+    }
+    card.style.transform = "";
+  }
+
+  card.addEventListener("pointerup", endDrag);
+  card.addEventListener("pointercancel", endDrag);
+})();
 
 function refresh(animateDraw = false) {
   if (data.daily.date !== today()) {
@@ -1199,6 +1258,7 @@ function parseBulkLine(line) {
 
 // ---------- Events ----------
 $("wordCard").onclick = e => {
+  if ($("wordCard").dataset.justSwiped) return;
   if (e.target.closest("#playAudioBtn") || e.target.closest("#imgTools")) return;
   toggleReveal();
 };
